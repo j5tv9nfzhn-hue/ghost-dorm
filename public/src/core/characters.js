@@ -748,125 +748,279 @@ export function drawChar(ctx, char, x, y, h, opts = {}) {
 }
 
 /** 只画睡着的头（床上用） */
+/** 只画床上那一颗头（侧脸，面朝房间）。 */
 export function drawCharHead(ctx, char, x, y, r, opts = {}) {
-  const rand = seeded(opts.seed || 4211);
+  const seededRand = seeded(opts.seed || 4211);
   const s = r / 18.5;
   const awake = Boolean(opts.awake);
   const fear = Math.max(0, Math.min(1, opts.fear || 0));
   const blink = Math.max(0, Math.min(1, opts.blink || 0));
+  const style = char.style;
+
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(opts.tilt || 0);
+
+  // 兜帽 / 长发 / 后脑
+  if (style === "hoodie") {
+    ctx.fillStyle = char.clothDark;
+    ctx.beginPath();
+    ctx.ellipse(-r * 0.32, -r * 0.08, r * 1.28, r * 1.22, -0.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(8,9,14,0.35)";
+    ctx.lineWidth = 1.2 * s;
+    ctx.stroke();
+  }
+  if (style === "reddress") {
+    ctx.fillStyle = char.hair;
+    ctx.beginPath();
+    ctx.ellipse(-r * 0.22, r * 0.12, r * 1.2, r * 1.34, -0.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 后发
   ctx.fillStyle = char.hair;
   ctx.beginPath();
-  ctx.ellipse(0, -r * 0.12, r * 1.14, r * 1.12, 0, 0, Math.PI * 2);
+  ctx.ellipse(-r * 0.14, -r * 0.1, r * 1.1, r * 1.12, -0.14, 0, Math.PI * 2);
   ctx.fill();
-  inkCircle(ctx, r * 0.12, r * 0.1, r * 0.94, { fill: char.skin, stroke: "rgba(10,11,18,0.45)", lineWidth: 1.3 * s, rand, amp: 0.4 });
-  ctx.strokeStyle = "rgba(20,16,24,0.8)";
-  ctx.lineWidth = Math.max(1, 1.5 * s);
+
+  // 脸
+  ctx.fillStyle = char.skin;
+  ctx.beginPath();
+  ctx.ellipse(r * 0.06, r * 0.02, r * 0.84, r * 0.97, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(20,16,24,0.4)";
+  ctx.lineWidth = 1.1 * s;
+  ctx.stroke();
+
+  // 下颌与颧骨
+  ctx.fillStyle = "rgba(96,52,46,0.13)";
+  ctx.beginPath();
+  ctx.ellipse(r * 0.2, r * 0.62, r * 0.46, r * 0.26, 0.06, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "rgba(255,240,225,0.1)";
+  ctx.beginPath();
+  ctx.ellipse(r * 0.5, r * 0.08, r * 0.26, r * 0.4, 0.1, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 耳朵
+  ctx.fillStyle = char.skin;
+  ctx.strokeStyle = "rgba(70,44,40,0.5)";
+  ctx.lineWidth = 1.1 * s;
+  ctx.beginPath();
+  ctx.ellipse(r * 0.02, r * 0.14, r * 0.16, r * 0.21, -0.16, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(80,50,46,0.45)";
+  ctx.beginPath();
+  ctx.arc(r * 0.02, r * 0.14, r * 0.08, -1.2, 1.4);
+  ctx.stroke();
+
+  // 刘海
+  if (style !== "mummy") {
+    ctx.fillStyle = char.hair;
+    ctx.beginPath();
+    ctx.moveTo(-r * 1.02, -r * 0.1);
+    ctx.quadraticCurveTo(-r * 0.92, -r * 1.02, r * 0.1, -r * 1.02);
+    ctx.quadraticCurveTo(r * 0.64, -r * 0.92, r * 0.5, -r * 0.5);
+    ctx.quadraticCurveTo(r * 0.2, -r * 0.74, -r * 0.26, -r * 0.52);
+    ctx.quadraticCurveTo(-r * 0.62, -r * 0.4, -r * 0.72, -r * 0.04);
+    ctx.closePath();
+    ctx.fill();
+    if (style === "reddress") {
+      ctx.strokeStyle = char.hair;
+      ctx.lineWidth = Math.max(1.4, r * 0.12);
+      for (let i = 0; i < 4; i += 1) {
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.9 + i * r * 0.1, -r * 0.4);
+        ctx.quadraticCurveTo(-r * 1.2 + i * r * 0.2, r * 0.6, -r * 0.75 + i * r * 0.16, r * 1.2);
+        ctx.stroke();
+      }
+    }
+  }
+
+  // 各角色的帽子 / 绷带
+  if (style === "tophat") {
+    poly(
+      ctx,
+      [
+        [-r * 1.3, -r * 0.75],
+        [r * 1.3, -r * 0.75],
+        [r * 1.16, -r * 0.96],
+        [-r * 1.16, -r * 0.96],
+      ],
+      "#1a1822",
+      "rgba(8,9,14,0.8)",
+      1.8 * s,
+      seededRand,
+      0.6,
+    );
+    poly(
+      ctx,
+      [
+        [-r * 0.68, -r * 0.92],
+        [r * 0.68, -r * 0.92],
+        [r * 0.58, -r * 2.02],
+        [-r * 0.58, -r * 2.02],
+      ],
+      "#1a1822",
+      "rgba(8,9,14,0.8)",
+      1.8 * s,
+      seededRand,
+      0.6,
+    );
+    ctx.fillStyle = "rgba(170,120,80,0.6)";
+    ctx.fillRect(-r * 0.62, -r * 1.14, r * 1.24, r * 0.16);
+  } else if (style === "matron") {
+    ctx.fillStyle = char.hair;
+    ctx.beginPath();
+    ctx.arc(-r * 0.95, -r * 0.5, r * 0.38, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(8,9,14,0.35)";
+    ctx.lineWidth = 1.1 * s;
+    ctx.stroke();
+  } else if (style === "doll") {
+    ctx.fillStyle = "#c0415c";
+    for (const dir of [-1, 1]) {
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.7 + dir * r * 0.22, -r * 0.82, r * 0.24, r * 0.15, dir * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.strokeStyle = "rgba(80,50,58,0.55)";
+    ctx.lineWidth = 1.1 * s;
+    ctx.beginPath();
+    ctx.moveTo(r * 0.5, -r * 0.5);
+    ctx.lineTo(r * 0.28, -r * 0.06);
+    ctx.lineTo(r * 0.44, r * 0.28);
+    ctx.stroke();
+  } else if (style === "mummy") {
+    ctx.strokeStyle = "rgba(120,110,92,0.75)";
+    ctx.lineWidth = Math.max(1.2, r * 0.1);
+    for (let i = 0; i < 4; i += 1) {
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.92, -r * 0.75 + i * r * 0.36);
+      ctx.quadraticCurveTo(0, -r * 0.9 + i * r * 0.4, r * 0.86, -r * 0.66 + i * r * 0.4);
+      ctx.stroke();
+    }
+  } else if (style === "nurse") {
+    ctx.fillStyle = "#f3f6f6";
+    ctx.beginPath();
+    ctx.ellipse(-r * 0.16, -r * 0.9, r * 0.86, r * 0.28, -0.08, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(8,9,14,0.25)";
+    ctx.lineWidth = 1.1 * s;
+    ctx.stroke();
+    ctx.fillStyle = "#c0394a";
+    ctx.fillRect(-r * 0.17, -r * 1.04, r * 0.1, r * 0.2);
+    ctx.fillRect(-r * 0.26, -r * 0.98, r * 0.28, r * 0.08);
+  } else if (style === "guard") {
+    ctx.fillStyle = "#1d232c";
+    ctx.beginPath();
+    ctx.ellipse(-r * 0.2, -r * 0.86, r * 0.98, r * 0.32, -0.06, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#0e1319";
+    ctx.beginPath();
+    ctx.ellipse(r * 0.26, -r * 0.78, r * 0.72, r * 0.12, -0.08, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#ffd166";
+    ctx.beginPath();
+    ctx.arc(-r * 0.24, -r * 0.94, r * 0.1, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 眼睛
+  const eyeX = r * 0.46;
+  const eyeY = -r * 0.02;
   if (awake && blink < 0.6) {
-    const eyeW = r * (0.2 + fear * 0.09);
-    const eyeH = r * (0.18 + fear * 0.15);
+    const ew = r * (0.155 + fear * 0.06);
+    const eh = r * (0.135 + fear * 0.09);
     ctx.fillStyle = "#f6f1e7";
     ctx.beginPath();
-    ctx.ellipse(r * 0.62, r * 0.02, eyeW, eyeH, 0, 0, Math.PI * 2);
+    ctx.ellipse(eyeX, eyeY, ew, eh, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = "rgba(20,16,24,0.55)";
-    ctx.beginPath();
-    ctx.ellipse(r * 0.62, r * 0.02, eyeW, eyeH, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(20,16,24,0.5)";
+    ctx.lineWidth = 1.1 * s;
     ctx.stroke();
     ctx.fillStyle = "#120f19";
     ctx.beginPath();
-    ctx.arc(r * 0.66, r * 0.04, r * (0.07 + fear * 0.02), 0, Math.PI * 2);
+    ctx.arc(eyeX + r * 0.07, eyeY + r * 0.02, r * (0.07 + fear * 0.02), 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = "rgba(255,255,255,0.85)";
+    ctx.fillStyle = "rgba(255,255,255,0.8)";
     ctx.beginPath();
-    ctx.arc(r * 0.69, r * -0.01, r * 0.025, 0, Math.PI * 2);
+    ctx.arc(eyeX + r * 0.1, eyeY - r * 0.03, r * 0.024, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = "rgba(24,18,24,0.8)";
-    ctx.beginPath();
-    ctx.moveTo(r * 0.42, r * -0.26 - fear * r * 0.06);
-    ctx.lineTo(r * 0.84, r * -0.2 - fear * r * 0.12);
-    ctx.stroke();
-    if (fear > 0.35) {
-      ctx.fillStyle = "rgba(30,12,18,0.85)";
-      ctx.beginPath();
-      ctx.ellipse(r * 0.58, r * 0.46, r * 0.12, r * 0.16, 0, 0, Math.PI * 2);
-      ctx.fill();
-    } else {
-      ctx.beginPath();
-      ctx.moveTo(r * 0.46, r * 0.5);
-      ctx.lineTo(r * 0.72, r * 0.48);
-      ctx.stroke();
-    }
   } else {
+    ctx.strokeStyle = "rgba(34,22,26,0.85)";
+    ctx.lineWidth = Math.max(1.3, 1.7 * s);
+    ctx.lineCap = "round";
     ctx.beginPath();
-    ctx.arc(r * 0.62, r * 0.06, r * 0.2, 0.25, Math.PI - 0.25);
+    ctx.arc(eyeX, eyeY + r * 0.03, r * 0.15, 0.22, Math.PI - 0.18);
     ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(r * 0.48, r * 0.5);
-    ctx.lineTo(r * 0.72, r * 0.48);
-    ctx.stroke();
-  }
-  if (char.style === "tophat") {
-    ctx.fillStyle = "#1a1822";
-    ctx.beginPath();
-    ctx.ellipse(-r * 0.1, -r * 1.02, r * 1.32, r * 0.26, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillRect(-r * 0.72, -r * 2.1, r * 1.44, r * 1.1);
-  } else if (char.style === "matron") {
-    ctx.fillStyle = char.hair;
-    ctx.beginPath();
-    ctx.arc(-r * 0.8, -r * 0.95, r * 0.46, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 1.4 * s;
-    ctx.stroke();
-  } else if (char.style === "mummy") {
-    ctx.strokeStyle = "rgba(120,110,92,0.8)";
-    ctx.lineWidth = Math.max(1, 1.2 * s);
-    for (let i = 0; i < 3; i += 1) {
+    ctx.strokeStyle = "rgba(34,22,26,0.45)";
+    ctx.lineWidth = Math.max(1, 1.1 * s);
+    for (const d of [-0.1, 0.03, 0.15]) {
       ctx.beginPath();
-      ctx.moveTo(-r * 1.1, -r * 0.5 + i * r * 0.55);
-      ctx.lineTo(r * 1.0, -r * 0.35 + i * r * 0.55);
+      ctx.moveTo(eyeX + r * d, eyeY + r * 0.1);
+      ctx.lineTo(eyeX + r * (d + 0.03), eyeY + r * 0.17);
       ctx.stroke();
     }
-  } else if (char.style === "doll") {
-    ctx.fillStyle = "#c0415c";
-    ctx.beginPath();
-    ctx.ellipse(-r * 0.92, -r * 0.72, r * 0.34, r * 0.22, -0.3, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (char.style === "reddress") {
-    ctx.fillStyle = char.hair;
-    ctx.beginPath();
-    ctx.moveTo(-r * 1.18, -r * 0.4);
-    ctx.quadraticCurveTo(-r * 1.55, r * 1.2, -r * 0.6, r * 1.6);
-    ctx.lineTo(-r * 0.2, r * 0.6);
-    ctx.quadraticCurveTo(-r * 0.9, r * 0.2, -r * 0.7, -r * 0.5);
-    ctx.closePath();
-    ctx.fill();
-  } else if (char.style === "nurse") {
-    ctx.fillStyle = "#f2f5f6";
-    ctx.beginPath();
-    ctx.ellipse(-r * 0.1, -r * 0.92, r * 0.92, r * 0.3, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#c0394a";
-    ctx.fillRect(-r * 0.06, -r * 1.06, r * 0.12, r * 0.22);
-    ctx.fillRect(-r * 0.16, -r * 1.0, r * 0.32, r * 0.08);
-  } else if (char.style === "guard") {
-    ctx.fillStyle = "#1d232c";
-    ctx.beginPath();
-    ctx.ellipse(-r * 0.15, -r * 0.9, r * 0.98, r * 0.32, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillRect(-r * 1.15, -r * 0.94, r * 0.55, r * 0.1);
-    ctx.fillStyle = "#ffd166";
-    ctx.beginPath();
-    ctx.arc(-r * 0.2, -r * 0.98, r * 0.1, 0, Math.PI * 2);
-    ctx.fill();
   }
+
+  // 眉
+  ctx.strokeStyle = "rgba(56,38,38,0.6)";
+  ctx.lineWidth = Math.max(1.2, 1.5 * s);
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(eyeX - r * 0.16, eyeY - r * 0.33 - fear * r * 0.06);
+  ctx.quadraticCurveTo(eyeX + r * 0.02, eyeY - r * 0.4 - fear * r * 0.1, eyeX + r * 0.2, eyeY - r * 0.29 - fear * r * 0.11);
+  ctx.stroke();
+
+  // 鼻
+  ctx.strokeStyle = "rgba(104,64,56,0.45)";
+  ctx.lineWidth = Math.max(1, 1.1 * s);
+  ctx.beginPath();
+  ctx.moveTo(r * 0.72, -r * 0.18);
+  ctx.quadraticCurveTo(r * 0.88, r * 0.02, r * 0.85, r * 0.16);
+  ctx.quadraticCurveTo(r * 0.8, r * 0.22, r * 0.74, r * 0.18);
+  ctx.stroke();
+  ctx.fillStyle = "rgba(80,46,42,0.55)";
+  ctx.beginPath();
+  ctx.ellipse(r * 0.78, r * 0.2, r * 0.045, r * 0.03, 0.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 嘴
+  if (fear > 0.4) {
+    ctx.fillStyle = "rgba(52,14,20,0.9)";
+    ctx.beginPath();
+    ctx.ellipse(r * 0.56, r * 0.46, r * 0.1, r * 0.14, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(120,70,60,0.5)";
+    ctx.lineWidth = Math.max(1, 1 * s);
+    ctx.beginPath();
+    ctx.arc(r * 0.56, r * 0.47, r * 0.12, 0.2, Math.PI - 0.2);
+    ctx.stroke();
+  } else {
+    ctx.strokeStyle = "rgba(110,60,56,0.65)";
+    ctx.lineWidth = Math.max(1.1, 1.3 * s);
+    ctx.beginPath();
+    ctx.moveTo(r * 0.42, r * 0.45);
+    ctx.quadraticCurveTo(r * 0.56, r * 0.5, r * 0.68, r * 0.44);
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(190,130,120,0.4)";
+    ctx.beginPath();
+    ctx.moveTo(r * 0.5, r * 0.53);
+    ctx.quadraticCurveTo(r * 0.57, r * 0.55, r * 0.63, r * 0.51);
+    ctx.stroke();
+  }
+
+  // 腮红
+  ctx.fillStyle = "rgba(200,110,110,0.07)";
+  ctx.beginPath();
+  ctx.ellipse(r * 0.36, r * 0.32, r * 0.17, r * 0.1, 0, 0, Math.PI * 2);
+  ctx.fill();
+
   ctx.restore();
-  void inkRect;
-  void inkLine;
+  void seededRand;
 }
 
 /** 菜单里的角色卡立绘 */
