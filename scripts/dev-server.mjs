@@ -37,6 +37,13 @@ async function readDevVars() {
 
 const devVars = await readDevVars();
 
+let version = "";
+try {
+  version = JSON.parse(await readFile(resolve(ROOT, "../package.json"), "utf8")).version || "";
+} catch {
+  /* 读不到就不显示版本 */
+}
+
 function json(res, body, status = 200) {
   const data = JSON.stringify(body);
   res.writeHead(status, {
@@ -56,6 +63,8 @@ const server = createServer(async (req, res) => {
       supabaseUrl: devVars.SUPABASE_URL || process.env.SUPABASE_URL || "",
       supabaseAnonKey: devVars.SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY || "",
       net: "static-dev",
+      build: "dev",
+      version,
     });
     return;
   }
@@ -91,5 +100,5 @@ const server = createServer(async (req, res) => {
 
 server.listen(PORT, "127.0.0.1", () => {
   console.log(`猛鬼宿舍 · 静态开发服务器  http://127.0.0.1:${PORT}`);
-  console.log(`提示：联机需要 pnpm dev（wrangler dev），这里只跑单人和 UI。`);
+  console.log(`提示：联机需要 npm run dev（wrangler dev），这里只跑单人和 UI。`);
 });

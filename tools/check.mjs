@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 function walk(dir, out = []) {
   for (const name of readdirSync(dir)) {
-    if (name === "node_modules" || name === ".wrangler") continue;
+    if (name === "node_modules" || name === ".wrangler" || name === ".git") continue;
     const full = join(dir, name);
     if (statSync(full).isDirectory()) walk(full, out);
     else if (full.endsWith(".js") || full.endsWith(".mjs")) out.push(full);
@@ -12,7 +12,7 @@ function walk(dir, out = []) {
   return out;
 }
 
-const files = walk(".").filter((f) => !f.includes("node_modules"));
+const files = walk(".");
 let failed = 0;
 for (const file of files) {
   try {
@@ -24,6 +24,13 @@ for (const file of files) {
 }
 console.log(`语法检查：${files.length - failed}/${files.length} 通过`);
 
-execFileSync(process.execPath, ["tools/sim.mjs"], { stdio: "inherit" });
-execFileSync(process.execPath, ["tools/cloud-test.mjs"], { stdio: "inherit" });
+for (const script of ["tools/sim.mjs", "tools/cloud-test.mjs"]) {
+  try {
+    execFileSync(process.execPath, [script], { stdio: "inherit" });
+  } catch {
+    failed += 1;
+    console.error(`${script} 失败`);
+  }
+}
+
 process.exit(failed ? 1 : 0);

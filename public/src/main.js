@@ -78,7 +78,7 @@ const REASONS = {
   error: "服务器没响应，稍后再试",
 };
 
-const serverInfo = { announcement: "", maintenance: false, build: "" };
+const serverInfo = { announcement: "", maintenance: false, build: "", version: "" };
 
 function applyServerInfo() {
   const bar = document.getElementById("home-announce");
@@ -94,7 +94,12 @@ function applyServerInfo() {
   const hint = document.getElementById("net-hint");
   if (hint && serverInfo.maintenance) hint.textContent = "管理员维护中";
   const build = document.getElementById("build-info");
-  if (build && serverInfo.build) build.textContent = `构建 ${serverInfo.build} · v1.1.0`;
+  if (build) {
+    const parts = [];
+    if (serverInfo.build) parts.push(`构建 ${serverInfo.build}`);
+    if (serverInfo.version) parts.push(`v${serverInfo.version}`);
+    build.textContent = parts.join(" · ");
+  }
 }
 
 function displayName() {
@@ -285,8 +290,8 @@ function renderSave(statusText) {
 
 function cloudError(err) {
   const status = err && err.status;
-  if (status === 401 || status === 403) return "云端拒绝访问：表的权限/RLS 没开（README 里有 grant 语句）";
-  if (status === 404) return "云端没有这张表，先执行 supabase/schema.sql";
+  if (status === 401 || status === 403) return "云端拒绝执行存档函数：重跑 supabase/schema.sql 里的 grant";
+  if (status === 404) return "云端没装存档函数：先在 Supabase 执行 supabase/schema.sql";
   if (status === 409) return "存档码冲突，换一个新码";
   return `请求失败：${String(err && err.message ? err.message : err).slice(0, 50)}`;
 }
@@ -305,6 +310,7 @@ async function initCloud() {
   serverInfo.announcement = cfg.announcement || "";
   serverInfo.maintenance = Boolean(cfg.maintenance);
   serverInfo.build = cfg.build || "";
+  serverInfo.version = cfg.version || "";
   applyServerInfo();
   renderSave();
   if (cloud.enabled && profile.cloudCode && !serverInfo.maintenance) pullCloud(profile.cloudCode, false);
@@ -682,10 +688,15 @@ function openTurretSheet(slot) {
   ui.openSheet(`炮位 ${slot + 1} 选个炮台`, options);
 }
 
-ui.on("sheet-pick", (kind) => {
+ui.on("sheet-pick", (id) => {
+  if (id === "wipe-yes") {
+    wipe();
+    location.reload();
+    return;
+  }
   const g = S.game;
   if (!g || S.pendingSlot < 0) return;
-  const action = { type: "build", slot: S.pendingSlot, kind };
+  const action = { type: "build", slot: S.pendingSlot, kind: id };
   S.pendingSlot = -1;
   if (S.role === "host") {
     const res = applyAction(g, S.me, action);
@@ -809,18 +820,6 @@ ui.on("wipe", () => {
     { id: "wipe-yes", icon: "shield", name: "确认清空", desc: "本地记录和进行中的守夜都会消失" },
   ]);
 });
-ui.on("sheet-pick", (id) => {
-  if (id === "wipe-yes") {
-    wipe();
-    location.reload();
-    return;
-  }
-  if (id === "leave-lobby") {
-    net.close();
-    ui.show("duo");
-  }
-});
-
 ui.on("leave-lobby", () => {
   net.close();
   S.partner = "";
@@ -909,7 +908,7 @@ audio.setEnabled(profile.settings.sound);
 ui.setSound(profile.settings.sound);
 ui.renderHome(profile, Boolean(profile.run));
 ui.renderSettings(profile.settings, profile.name);
-document.getElementById("build-info").textContent = "构建 2026.12 · v1.0.0";
+document.getElementById("build-info").textContent = "";
 initCloud();
 menu.resize();
 requestAnimationFrame(frame);

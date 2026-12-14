@@ -1,4 +1,5 @@
-const TABLE = "dorm_saves";
+const RPC_GET = "/rest/v1/rpc/dorm_saves_get";
+const RPC_PUT = "/rest/v1/rpc/dorm_saves_put";
 
 export function createCloud(config) {
   const base = (config.supabaseUrl || "").replace(/\/+$/, "");
@@ -32,26 +33,21 @@ export function createCloud(config) {
 
   async function push(code, payload) {
     if (!enabled) throw new Error("云存档未配置");
-    await request(`/rest/v1/${TABLE}?on_conflict=id`, {
+    await request(RPC_PUT, {
       method: "POST",
-      headers: headers({ prefer: "resolution=merge-duplicates,return=minimal" }),
-      body: JSON.stringify([
-        {
-          id: code,
-          data: payload,
-          updated_at: new Date().toISOString(),
-        },
-      ]),
+      headers: headers(),
+      body: JSON.stringify({ p_code: code, p_data: payload }),
     });
     return true;
   }
 
   async function pull(code) {
     if (!enabled) throw new Error("云存档未配置");
-    const res = await request(
-      `/rest/v1/${TABLE}?id=eq.${encodeURIComponent(code)}&select=data,updated_at&limit=1`,
-      { headers: headers() },
-    );
+    const res = await request(RPC_GET, {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({ p_code: code }),
+    });
     const rows = await res.json();
     if (!Array.isArray(rows) || rows.length === 0) return null;
     return { data: rows[0].data, updatedAt: rows[0].updated_at };

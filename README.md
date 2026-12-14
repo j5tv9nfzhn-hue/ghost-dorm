@@ -52,7 +52,7 @@ npx wrangler deploy         # 输出 https://ghost-dorm.<你的子域>.workers.d
 | Worker 名 | `ghost-dorm`（账户 `151ba5486fc6e9e9eef7bd321c101ed0`） |
 | 自定义域名 | `ghostdorm.magpie-artex.de5.net`（AAAA `100::` + Worker 路由） |
 | 备用地址 | `https://ghost-dorm.nekoha-dorm.workers.dev` |
-| Durable Object | `RoomDO`，按 6 位房号 `idFromName` |
+| Durable Object | `RoomDO`（6 位房号 `idFromName`）+ 单例 `HubDO`（房间注册表、封禁、公告、审计） |
 | Supabase | `https://zpfbmxyakixtqqjjbuys.supabase.co`（URL / publishable key 存在 Worker secret） |
 
 重新部署就是 `npx wrangler deploy`；`wrangler.jsonc` 里的 `routes` 会把域名一起带上。
@@ -61,16 +61,22 @@ npx wrangler deploy         # 输出 https://ghost-dorm.<你的子域>.workers.d
 
 不配也能玩，只是记录只存在当前浏览器里。
 
-1. 建一个 Supabase 项目，打开 **SQL Editor**，把 [`supabase/schema.sql`](supabase/schema.sql) 整段执行（**必须包含末尾的 `grant` 语句**，否则 REST 会回 `permission denied for table dorm_saves`）。
+1. 建一个 Supabase 项目，打开 **SQL Editor**，把 [`supabase/schema.sql`](supabase/schema.sql) 整段执行（包含末尾的 `revoke` / `grant`：表对匿名角色完全关闭，只能凭存档码调函数）。**已经在跑的项目也要重跑一次**，否则旧的开放策略还在。
 2. 打开 **Project Settings → API**，复制 `Project URL` 和 `anon public` key。
 3. 让 Worker 读到这两个值，二选一：
-   - 直接写进 `wrangler.jsonc` 的 `vars`（anon key 本身就是公开的，RLS 才是防线）；
+   - 直接写进 `wrangler.jsonc` 的 `vars`（anon key 本身是公开的，真正的防线是表不可枚举、只能凭码调函数）；
    - 或者 `npx wrangler secret put SUPABASE_URL` / `npx wrangler secret put SUPABASE_ANON_KEY`。
 4. 本地开发复制 `.dev.vars.example` 为 `.dev.vars`，填入同样的值。
 
-前端通过 `GET /api/config` 拿到这两项，`public/src/cloud.js` 用原生 `fetch` 直接打 Supabase REST（`/rest/v1/dorm_saves`），没有引入 SDK。
+前端通过 `GET /api/config` 拿到这两项，`public/src/cloud.js` 用原生 `fetch` 调 Supabase 的 `dorm_saves_get` / `dorm_saves_put` 两个函数（`/rest/v1/rpc/...`），没有引入 SDK。
 
-> 存档码是唯一的凭据：10 位、32 进制随机（约 1.1e15 种），知道码就能读写那一行。别把码公开贴出去；丢了码，云端记录就找不回来。
+改完 SQL 可以本地验一下权限（只读，不写数据）：
+
+```bash
+node tools/cloud-live-check.mjs
+```
+
+> 存档码是唯一的凭据：10 位、32 进制随机（约 1.1e15 种），知道码就能读写那一行；不知道码既列不出表，也读不到别人的记录。别把码公开贴出去；丢了码，云端记录就找不回来。
 
 ## 管理员后台
 
@@ -96,7 +102,7 @@ npx wrangler deploy         # 输出 https://ghost-dorm.<你的子域>.workers.d
 
 ## 角色
 
-主菜单最下面一排是可选角色，选中的会被记住（跟着本地档案和云存档走），并且站进 302 的门口。
+主菜单最下面一排是可选角色，选中的会被记住（只存在本地档案里，云存档不带角色），并且站进 302 的门口。
 
 | 角色 | 被动 |
 | --- | --- |
@@ -114,13 +120,14 @@ npx wrangler deploy         # 输出 https://ghost-dorm.<你的子域>.workers.d
 ```
 public/
   index.html          单页骨架（菜单 / 房间 / 游戏 / 结算 / 存档 / 设置）
+  admin.html          管理后台（概览 / 房间 / 云存档 / 开关 / 审计）
   styles.css          手绘夜色主题 + 三套响应式布局
   src/
     main.js           状态机、渲染循环、联机编排
     ui.js             DOM 操作栏、HUD、弹层、页面数据
     menu.js           主菜单的 Canvas 场景（宿舍楼、月亮、灯光、角色站位）
     net.js            WebSocket 客户端（房间探测、重连语义、ping）
-    cloud.js          Supabase REST 客户端（push / pull）
+    cloud.js          Supabase RPC 客户端（凭码调 dorm_saves_get / dorm_saves_put）
     storage.js        localStorage 档案、统计、存档码
     core/
       constants.js    关卡尺寸、炮台/鬼/经济数值
@@ -133,8 +140,10 @@ public/
 worker/
   index.js            Worker 入口：静态资源 + /api/config + 房间路由
   room.js             Durable Object：两人座位、消息转发、掉线通知
-supabase/schema.sql   云存档表 + RLS
-tools/                无头模拟、截图、联机端到端测试
+  hub.js              单例 Durable Object：房间注册表、封禁、公告/维护、审计
+  admin.js            后台接口：HMAC 会话、限流、踢人/解散、云存档管理
+supabase/schema.sql   云存档表 + 只允许凭码调用的函数
+tools/                模拟、语法检查、云存档测试（浏览器脚本为历史遗留，不再使用）
 ```
 
 ## 数值与平衡
@@ -159,3 +168,4 @@ npm run sim   # 空闲 / 贪心 / 龟缩 三种打法各跑 5 个种子，输出
 - 联机是**房主权威**：房主浏览器算这一局，每 50ms 广播一次状态，室友只发操作。房主掉线这一局就结束（会提示），不做主机迁移。
 - 房间里只有两个人，没有匹配大厅；房号即隐私。
 - 云存档没有账号体系，靠存档码；同一串码在多台设备上会做「取最大值」合并，不会互相覆盖成更差的记录。
+- 表对所有匿名请求关闭，只能凭码调函数；拿到码的人可以覆盖那一条记录——码就是密码，别外传。

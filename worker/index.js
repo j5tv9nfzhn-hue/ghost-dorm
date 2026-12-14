@@ -1,11 +1,13 @@
 import { RoomDO } from "./room.js";
 import { HubDO } from "./hub.js";
 import { handleAdmin, publicSettings } from "./admin.js";
+import pkg from "../package.json";
 
 export { RoomDO, HubDO };
 
 const CODE_RE = /^\/api\/room\/([A-Za-z0-9]{4,12})\/ws$/;
 const BUILD = "2026.12.14";
+const VERSION = pkg.version;
 
 function json(body, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -27,11 +29,12 @@ export default {
         announcement: settings.announcement,
         maintenance: settings.maintenance,
         build: BUILD,
+        version: VERSION,
       });
     }
 
     if (url.pathname === "/api/health") {
-      return json({ ok: true, now: Date.now(), build: BUILD });
+      return json({ ok: true, now: Date.now(), build: BUILD, version: VERSION });
     }
 
     if (url.pathname === "/api/admin" || url.pathname.startsWith("/api/admin/")) {
