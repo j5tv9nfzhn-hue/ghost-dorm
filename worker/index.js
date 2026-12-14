@@ -1,0 +1,81 @@
+import { RoomDO } from "./room.js";
+import { HubDO } from "./hub.js";
+import { handleAdmin, publicSettings } from "./admin.js";
+
+export { RoomDO, HubDO };
+
+const CODE_RE = /^\/api\/room\/([A-Za-z0-9]{4,12})\/ws$/;
+const BUILD = "2026.12.14";
+
+function json(body, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+  });
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+
+    if (url.pathname === "/api/config") {
+      const settings = await publicSettings(env);
+      return json({
+        supabaseUrl: env.SUPABASE_URL || "",
+        supabaseAnonKey: env.SUPABASE_ANON_KEY || "",
+        net: "durable-object",
+        announcement: settings.announcement,
+        maintenance: settings.maintenance,
+        build: BUILD,
+      });
+    }
+
+    if (url.pathname === "/api/health") {
+      return json({ ok: true, now: Date.now(), build: BUILD });
+    }
+
+    if (url.pathname === "/api/admin" || url.pathname.startsWith("/api/admin/")) {
+      try {
+        return await handleAdmin(request, env, url);
+      } catch (err) {
+        return json({ error: "admin-failed", message: String(err && err.message).slice(0, 160) }, 500);
+      }
+    }
+
+    if (url.pathname === "/admin") {
+      const asset = new URL("/admin.html", url);
+      const res = await env.ASSETS.fetch(new Request(asset.toString(), request));
+      const headers = new Headers(res.headers);
+      headers.set("cache-control", "no-store");
+      headers.set("x-content-type-options", "nosniff");
+      headers.set("x-frame-options", "DENY");
+      return new Response(res.body, { status: res.status, headers });
+    }
+
+    const match = url.pathname.match(CODE_RE);
+    if (match) {
+      const settings = await publicSettings(env);
+      if (settings.maintenance) {
+        return json({ error: "maintenance", message: "管理员正在维护，稍后再来" }, 503);
+      }
+      const code = match[1].toUpperCase();
+      const id = env.ROOMS.idFromName(code);
+      const stub = env.ROOMS.get(id);
+      return stub.fetch(request);
+    }
+
+    if (url.pathname.startsWith("/api/")) {
+      return json({ error: "not-found" }, 404);
+    }
+
+    const res = await env.ASSETS.fetch(request);
+    const headers = new Headers(res.headers);
+    headers.set("x-content-type-options", "nosniff");
+    headers.set("referrer-policy", "same-origin");
+    if (url.pathname === "/admin.html") {
+      headers.set("cache-control", "no-store");
+      headers.set("x-frame-options", "DENY");
+    }
+    return new Response(res.body, { status: res.status, headers });
+  },
+};

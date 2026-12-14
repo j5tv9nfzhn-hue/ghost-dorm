@@ -1,0 +1,16 @@
+import { chromium } from "file:///C:/Users/Administrator/AppData/Roaming/npm/node_modules/@playwright/cli/node_modules/playwright/index.mjs";
+const base = "https://ghostdorm.magpie-artex.de5.net";
+const browser = await chromium.launch({ channel: "chrome", headless: true, proxy: { server: "http://127.0.0.1:7897" } });
+const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+const page = await ctx.newPage();
+const errors = [];
+page.on("pageerror", (e) => errors.push(e.message));
+page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+await page.goto(base + "/", { waitUntil: "networkidle" });
+await page.waitForTimeout(600);
+await page.screenshot({ path: "C:/Users/Administrator/.capy/work/dorm-shots/live-home.png" });
+await page.click("#btn-solo");
+await page.waitForTimeout(2200);
+await page.screenshot({ path: "C:/Users/Administrator/.capy/work/dorm-shots/live-game.png" });
+console.log("url:", page.url(), "| errors:", errors.length ? errors.join(" | ") : "none");
+await browser.close();

@@ -1,0 +1,795 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#070810" />
+    <title>猛鬼宿舍 · 后台</title>
+    <style>
+      :root {
+        --bg: #06070e;
+        --card: rgba(17, 21, 36, 0.9);
+        --line: rgba(150, 180, 240, 0.14);
+        --line-strong: rgba(150, 180, 240, 0.28);
+        --text: #e9eefc;
+        --muted: #8b96b4;
+        --teal: #5ce1c9;
+        --amber: #f7b267;
+        --danger: #ff5f6d;
+        --gold: #ffd166;
+        --font: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+        --mono: "JetBrains Mono", "Cascadia Code", ui-monospace, monospace;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        min-height: 100%;
+        background: var(--bg);
+        color: var(--text);
+        font-family: var(--font);
+        -webkit-font-smoothing: antialiased;
+      }
+      body {
+        background:
+          radial-gradient(120% 70% at 20% -10%, rgba(92, 225, 201, 0.08), transparent 60%),
+          radial-gradient(90% 60% at 90% 110%, rgba(247, 178, 103, 0.06), transparent 60%),
+          var(--bg);
+      }
+      button,
+      input,
+      textarea {
+        font-family: inherit;
+        color: inherit;
+      }
+      button {
+        cursor: pointer;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .login-wrap {
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+      }
+      .login-card {
+        width: min(380px, 100%);
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 20px;
+        padding: 26px 22px;
+        box-shadow: 0 30px 80px -40px rgba(92, 225, 201, 0.5);
+      }
+      .login-card h1 {
+        margin: 0 0 4px;
+        font-size: 22px;
+        letter-spacing: 0.04em;
+      }
+      .login-card p {
+        margin: 0 0 18px;
+        color: var(--muted);
+        font-size: 12.5px;
+      }
+      .login-card input {
+        width: 100%;
+        padding: 12px 14px;
+        border-radius: 12px;
+        border: 1px solid var(--line-strong);
+        background: rgba(6, 8, 16, 0.7);
+        font-size: 15px;
+        outline: none;
+        margin-bottom: 12px;
+      }
+      .login-card input:focus {
+        border-color: rgba(92, 225, 201, 0.6);
+      }
+      .btn {
+        padding: 11px 16px;
+        border-radius: 11px;
+        border: 1px solid var(--line-strong);
+        background: rgba(255, 255, 255, 0.03);
+        font-size: 13px;
+        font-weight: 600;
+        transition: 0.15s ease;
+      }
+      .btn:hover {
+        border-color: rgba(92, 225, 201, 0.5);
+      }
+      .btn.primary {
+        background: linear-gradient(180deg, rgba(40, 84, 78, 0.9), rgba(16, 32, 34, 0.9));
+        border-color: rgba(92, 225, 201, 0.45);
+      }
+      .btn.danger {
+        color: var(--danger);
+        border-color: rgba(255, 95, 109, 0.35);
+      }
+      .btn.small {
+        padding: 6px 10px;
+        font-size: 12px;
+        border-radius: 8px;
+      }
+      .btn.block {
+        width: 100%;
+      }
+      .err {
+        color: var(--danger);
+        font-size: 12.5px;
+        min-height: 18px;
+        margin-top: 10px;
+      }
+      .shell {
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 22px 18px 60px;
+      }
+      header.top {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        flex-wrap: wrap;
+        margin-bottom: 18px;
+      }
+      .brand {
+        font-size: 18px;
+        font-weight: 900;
+        letter-spacing: 0.02em;
+      }
+      .brand span {
+        color: var(--teal);
+      }
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 11px;
+        border-radius: 999px;
+        border: 1px solid var(--line);
+        background: rgba(16, 20, 34, 0.85);
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .pill b {
+        color: var(--text);
+        font-variant-numeric: tabular-nums;
+      }
+      .pill.on {
+        color: var(--teal);
+        border-color: rgba(92, 225, 201, 0.4);
+      }
+      .pill.warn {
+        color: var(--amber);
+        border-color: rgba(247, 178, 103, 0.4);
+      }
+      .pill.bad {
+        color: var(--danger);
+        border-color: rgba(255, 95, 109, 0.4);
+      }
+      .spacer {
+        flex: 1;
+      }
+      nav.tabs {
+        display: flex;
+        gap: 6px;
+        margin-bottom: 16px;
+        overflow-x: auto;
+        padding-bottom: 2px;
+      }
+      .tab {
+        padding: 9px 15px;
+        border-radius: 10px;
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--muted);
+        font-size: 13px;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .tab.active {
+        color: var(--text);
+        border-color: var(--line);
+        background: var(--card);
+      }
+      .panel {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 16px;
+        margin-bottom: 14px;
+      }
+      .panel h2 {
+        margin: 0 0 12px;
+        font-size: 14px;
+        letter-spacing: 0.08em;
+        color: rgba(190, 210, 245, 0.85);
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 10px;
+      }
+      .stat {
+        padding: 14px;
+        border-radius: 13px;
+        border: 1px solid var(--line);
+        background: rgba(9, 12, 22, 0.7);
+      }
+      .stat b {
+        display: block;
+        font-size: 26px;
+        font-weight: 900;
+        font-variant-numeric: tabular-nums;
+      }
+      .stat span {
+        font-size: 11.5px;
+        color: var(--muted);
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 9px 8px;
+        border-bottom: 1px solid var(--line);
+        vertical-align: middle;
+      }
+      th {
+        font-size: 11px;
+        letter-spacing: 0.1em;
+        color: var(--muted);
+        font-weight: 600;
+      }
+      tr:last-child td {
+        border-bottom: 0;
+      }
+      code,
+      .mono {
+        font-family: var(--mono);
+        font-size: 12.5px;
+      }
+      .code {
+        font-family: var(--mono);
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        color: var(--gold);
+      }
+      .muted {
+        color: var(--muted);
+      }
+      .row-actions {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .empty {
+        padding: 22px;
+        text-align: center;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      textarea {
+        width: 100%;
+        min-height: 84px;
+        padding: 12px;
+        border-radius: 12px;
+        border: 1px solid var(--line-strong);
+        background: rgba(6, 8, 16, 0.7);
+        resize: vertical;
+        outline: none;
+        font-size: 13px;
+        line-height: 1.6;
+      }
+      textarea:focus {
+        border-color: rgba(92, 225, 201, 0.6);
+      }
+      .switch-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        padding: 12px 0;
+      }
+      .switch-row + .switch-row {
+        border-top: 1px solid var(--line);
+      }
+      .switch {
+        width: 48px;
+        height: 28px;
+        border-radius: 999px;
+        background: rgba(120, 135, 170, 0.3);
+        border: 1px solid var(--line);
+        position: relative;
+      }
+      .switch i {
+        position: absolute;
+        top: 3px;
+        left: 3px;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: #e8eefc;
+        transition: transform 0.18s ease;
+      }
+      .switch[aria-checked="true"] {
+        background: rgba(92, 225, 201, 0.45);
+      }
+      .switch[aria-checked="true"] i {
+        transform: translateX(20px);
+      }
+      pre.json {
+        max-height: 320px;
+        overflow: auto;
+        background: rgba(4, 6, 12, 0.85);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 12px;
+        font-size: 12px;
+        line-height: 1.6;
+        color: #cfe0ff;
+        white-space: pre-wrap;
+        word-break: break-all;
+      }
+      .toast {
+        position: fixed;
+        left: 50%;
+        bottom: 28px;
+        transform: translate(-50%, 10px);
+        background: rgba(10, 13, 22, 0.96);
+        border: 1px solid var(--line-strong);
+        padding: 10px 18px;
+        border-radius: 999px;
+        font-size: 13px;
+        opacity: 0;
+        transition: 0.18s ease;
+        pointer-events: none;
+        z-index: 40;
+      }
+      .toast.show {
+        opacity: 1;
+        transform: translate(-50%, 0);
+      }
+      @media (max-width: 640px) {
+        th:nth-child(3),
+        td:nth-child(3) {
+          display: none;
+        }
+        .shell {
+          padding: 16px 12px 50px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="login-wrap" id="login-screen">
+      <form class="login-card" id="login-form">
+        <h1>猛鬼宿舍 · 后台</h1>
+        <p>只给管理员用。密码错 8 次会锁 10 分钟。</p>
+        <input id="password" type="password" autocomplete="current-password" placeholder="管理密码" />
+        <button class="btn primary block" type="submit" id="login-btn">进后台</button>
+        <div class="err" id="login-error"></div>
+      </form>
+    </div>
+
+    <div class="shell" id="app" hidden>
+      <header class="top">
+        <div class="brand">猛鬼宿舍 <span>·</span> 后台</div>
+        <span class="pill" id="pill-status">…</span>
+        <span class="pill">在线 <b id="pill-players">0</b></span>
+        <span class="pill">房间 <b id="pill-rooms">0</b></span>
+        <span class="pill" id="pill-supa">云存档 …</span>
+        <div class="spacer"></div>
+        <button class="btn small" id="btn-refresh">刷新</button>
+        <button class="btn small danger" id="btn-logout">退出</button>
+      </header>
+
+      <nav class="tabs" id="tabs">
+        <button class="tab active" data-tab="overview">概览</button>
+        <button class="tab" data-tab="rooms">房间</button>
+        <button class="tab" data-tab="saves">云存档</button>
+        <button class="tab" data-tab="settings">公告与开关</button>
+        <button class="tab" data-tab="audit">审计</button>
+      </nav>
+
+      <section class="tab-panel" id="tab-overview">
+        <div class="panel">
+          <h2>实时</h2>
+          <div class="grid">
+            <div class="stat"><b id="st-rooms">0</b><span>活跃房间</span></div>
+            <div class="stat"><b id="st-players">0</b><span>在线玩家</span></div>
+            <div class="stat"><b id="st-saves">—</b><span>云端存档</span></div>
+            <div class="stat"><b id="st-banned">0</b><span>封禁房号</span></div>
+          </div>
+        </div>
+        <div class="panel">
+          <h2>公告</h2>
+          <div id="ov-announce" class="muted">（没有公告）</div>
+        </div>
+      </section>
+
+      <section class="tab-panel" id="tab-rooms" hidden>
+        <div class="panel">
+          <h2>在线房间</h2>
+          <div id="rooms-body"><div class="empty">加载中…</div></div>
+        </div>
+        <div class="panel">
+          <h2>封禁房号</h2>
+          <div id="bans-body"><div class="empty">没有封禁</div></div>
+        </div>
+      </section>
+
+      <section class="tab-panel" id="tab-saves" hidden>
+        <div class="panel">
+          <h2>云存档（最近 40 条）</h2>
+          <div id="saves-body"><div class="empty">加载中…</div></div>
+        </div>
+        <div class="panel" id="save-detail" hidden>
+          <h2>存档详情</h2>
+          <pre class="json" id="save-json"></pre>
+        </div>
+      </section>
+
+      <section class="tab-panel" id="tab-settings" hidden>
+        <div class="panel">
+          <h2>公告</h2>
+          <textarea id="announcement" maxlength="200" placeholder="显示在游戏首页顶部，比如：今晚 23:00 停机维护"></textarea>
+          <div style="margin-top: 10px; display: flex; gap: 8px">
+            <button class="btn primary" id="btn-save-announce">保存公告</button>
+            <button class="btn" id="btn-clear-announce">清空</button>
+          </div>
+        </div>
+        <div class="panel">
+          <h2>维护模式</h2>
+          <div class="switch-row">
+            <div>
+              <b>关闭新房间</b>
+              <div class="muted" style="font-size: 12px">开启后双人联机按钮变灰，新的 WebSocket 连接会被拒绝；已经开着的房间还能打完。</div>
+            </div>
+            <button class="switch" id="switch-maint" role="switch" aria-checked="false"><i></i></button>
+          </div>
+        </div>
+      </section>
+
+      <section class="tab-panel" id="tab-audit" hidden>
+        <div class="panel">
+          <h2>最近操作</h2>
+          <div id="audit-body"><div class="empty">加载中…</div></div>
+        </div>
+      </section>
+    </div>
+    <div class="toast" id="toast"></div>
+
+    <script type="module">
+      const $ = (sel) => document.querySelector(sel);
+      const state = { tab: "overview", rooms: [], saves: [], overview: null };
+
+      function esc(value) {
+        return String(value == null ? "" : value).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+      }
+
+      let toastTimer = 0;
+      function toast(msg, bad) {
+        const el = $("#toast");
+        el.textContent = msg;
+        el.style.borderColor = bad ? "rgba(255,95,109,.5)" : "";
+        el.style.color = bad ? "#ff9aa4" : "";
+        el.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove("show"), 2000);
+      }
+
+      async function api(path, options = {}) {
+        const res = await fetch(`/api/admin${path}`, {
+          method: options.method || "GET",
+          headers: options.body ? { "content-type": "application/json" } : undefined,
+          body: options.body ? JSON.stringify(options.body) : undefined,
+          credentials: "same-origin",
+          cache: "no-store",
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          const err = new Error(data.message || data.error || `HTTP ${res.status}`);
+          err.status = res.status;
+          err.data = data;
+          throw err;
+        }
+        return data;
+      }
+
+      function showApp(show) {
+        $("#app").hidden = !show;
+        $("#login-screen").hidden = show;
+      }
+
+      async function boot() {
+        try {
+          await api("/me");
+          showApp(true);
+          await refresh();
+        } catch {
+          showApp(false);
+        }
+      }
+
+      $("#login-form").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const btn = $("#login-btn");
+        btn.disabled = true;
+        $("#login-error").textContent = "";
+        try {
+          await api("/login", { method: "POST", body: { password: $("#password").value } });
+          showApp(true);
+          await refresh();
+          toast("进来了");
+        } catch (err) {
+          $("#login-error").textContent = err.message === "locked" ? "密码错太多次，等 10 分钟" : "密码不对";
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      $("#btn-logout").addEventListener("click", async () => {
+        await api("/logout", { method: "POST" }).catch(() => {});
+        showApp(false);
+        $("#password").value = "";
+      });
+
+      $("#btn-refresh").addEventListener("click", () => refresh(true));
+
+      $("#tabs").addEventListener("click", (event) => {
+        const btn = event.target.closest(".tab");
+        if (!btn) return;
+        state.tab = btn.dataset.tab;
+        for (const node of document.querySelectorAll(".tab")) node.classList.toggle("active", node === btn);
+        for (const node of document.querySelectorAll(".tab-panel")) node.hidden = node.id !== `tab-${state.tab}`;
+        if (state.tab === "saves") loadSaves();
+        if (state.tab === "audit") loadAudit();
+        if (state.tab === "rooms") loadRooms();
+      });
+
+      function fmtTime(ts) {
+        if (!ts) return "—";
+        const d = new Date(ts);
+        const pad = (n) => String(n).padStart(2, "0");
+        return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+      }
+
+      async function refresh(manual) {
+        try {
+          const [overview, rooms] = await Promise.all([api("/overview"), api("/rooms")]);
+          state.overview = overview;
+          state.rooms = rooms.rooms || [];
+          $("#pill-status").textContent = overview.maintenance ? "维护中" : "运行中";
+          $("#pill-status").className = `pill ${overview.maintenance ? "warn" : "on"}`;
+          $("#pill-players").textContent = overview.players;
+          $("#pill-rooms").textContent = overview.rooms;
+          $("#pill-supa").textContent = overview.supabase === "ready" ? "云存档 已连接" : "云存档 未配 service key";
+          $("#pill-supa").className = `pill ${overview.supabase === "ready" ? "on" : "bad"}`;
+          $("#st-rooms").textContent = overview.rooms;
+          $("#st-players").textContent = overview.players;
+          $("#st-saves").textContent = overview.saves == null ? "—" : overview.saves;
+          $("#st-banned").textContent = (rooms.banned || []).length;
+          $("#ov-announce").textContent = overview.announcement || "（没有公告）";
+          if ($("#announcement") !== document.activeElement) $("#announcement").value = overview.announcement || "";
+          $("#switch-maint").setAttribute("aria-checked", String(Boolean(overview.maintenance)));
+          renderRooms(state.rooms, rooms.banned || []);
+          if (manual) toast("已刷新");
+        } catch (err) {
+          if (err.status === 401) showApp(false);
+          else toast(`刷新失败：${err.message}`, true);
+        }
+      }
+
+      function renderRooms(rooms, banned) {
+        const box = $("#rooms-body");
+        if (!rooms.length) {
+          box.innerHTML = '<div class="empty">现在没有开着的房间</div>';
+        } else {
+          box.innerHTML = `<table><thead><tr><th>房号</th><th>玩家</th><th>在线</th><th>最近活动</th><th>操作</th></tr></thead><tbody>${rooms
+            .map((room) => {
+              const players = (room.players || [])
+                .map((p) => `${p.role === "host" ? "房主" : "室友"}${p.name ? `·${esc(p.name)}` : ""}`)
+                .join("<br>");
+              return `<tr>
+                <td class="code">${esc(room.code)}</td>
+                <td>${players || '<span class="muted">空</span>'}</td>
+                <td class="mono">${room.live || 0}</td>
+                <td class="muted mono">${fmtTime(room.lastSeen)}</td>
+                <td><div class="row-actions">
+                  <button class="btn small" data-kick="host" data-code="${esc(room.code)}">踢房主</button>
+                  <button class="btn small" data-kick="guest" data-code="${esc(room.code)}">踢室友</button>
+                  <button class="btn small danger" data-close="${esc(room.code)}">解散</button>
+                  <button class="btn small danger" data-ban="${esc(room.code)}">封号</button>
+                </div></td>
+              </tr>`;
+            })
+            .join("")}</tbody></table>`;
+        }
+        const bans = $("#bans-body");
+        if (!banned.length) {
+          bans.innerHTML = '<div class="empty">没有封禁</div>';
+        } else {
+          bans.innerHTML = `<table><tbody>${banned
+            .map((code) => `<tr><td class="code">${esc(code)}</td><td style="text-align:right"><button class="btn small" data-unban="${esc(code)}">解封</button></td></tr>`)
+            .join("")}</tbody></table>`;
+        }
+      }
+
+      document.addEventListener("click", async (event) => {
+        const kick = event.target.closest("[data-kick]");
+        if (kick) {
+          const code = kick.dataset.code;
+          const role = kick.dataset.kick;
+          if (!confirm(`把 ${code} 的${role === "host" ? "房主" : "室友"}踢出去？`)) return;
+          try {
+            await api(`/rooms/${code}/kick`, { method: "POST", body: { role, reason: "管理员把你请出了房间" } });
+            toast("踢掉了");
+            refresh();
+          } catch (err) {
+            toast(`失败：${err.message}`, true);
+          }
+          return;
+        }
+        const closeBtn = event.target.closest("[data-close]");
+        if (closeBtn) {
+          const code = closeBtn.dataset.close;
+          if (!confirm(`解散房间 ${code}？两个人的连接都会断开。`)) return;
+          try {
+            await api(`/rooms/${code}/close`, { method: "POST", body: { reason: "管理员解散了这个房间" } });
+            toast("解散了");
+            refresh();
+          } catch (err) {
+            toast(`失败：${err.message}`, true);
+          }
+          return;
+        }
+        const banBtn = event.target.closest("[data-ban]");
+        if (banBtn) {
+          const code = banBtn.dataset.ban;
+          if (!confirm(`封禁房号 ${code}？之后用这个码建房/进房都会被拒绝。`)) return;
+          try {
+            await api("/ban", { method: "POST", body: { code, on: true, reason: "管理员封禁" } });
+            await api(`/rooms/${code}/close`, { method: "POST", body: { reason: "这个房间已被封禁" } }).catch(() => {});
+            toast("封了");
+            refresh();
+          } catch (err) {
+            toast(`失败：${err.message}`, true);
+          }
+          return;
+        }
+        const unbanBtn = event.target.closest("[data-unban]");
+        if (unbanBtn) {
+          try {
+            await api("/ban", { method: "POST", body: { code: unbanBtn.dataset.unban, on: false } });
+            toast("解封了");
+            refresh();
+          } catch (err) {
+            toast(`失败：${err.message}`, true);
+          }
+          return;
+        }
+        const saveBtn = event.target.closest("[data-save]");
+        if (saveBtn) {
+          const row = state.saves.find((s) => s.code === saveBtn.dataset.save);
+          $("#save-detail").hidden = false;
+          $("#save-json").textContent = row ? JSON.stringify(row.data, null, 2) : "{}";
+          return;
+        }
+        const delBtn = event.target.closest("[data-del-save]");
+        if (delBtn) {
+          const code = delBtn.dataset.delSave;
+          if (!confirm(`删除云存档 ${code}？玩家那边就再也拉不回来了。`)) return;
+          try {
+            await api(`/saves/${code}`, { method: "DELETE" });
+            toast("删了");
+            loadSaves();
+          } catch (err) {
+            toast(err.status === 501 ? "没配 service key，删不了" : `失败：${err.message}`, true);
+          }
+        }
+      });
+
+      async function loadRooms() {
+        await refresh();
+      }
+
+      async function loadSaves() {
+        const box = $("#saves-body");
+        box.innerHTML = '<div class="empty">加载中…</div>';
+        try {
+          const data = await api("/saves?limit=40");
+          state.saves = data.saves || [];
+          if (!state.saves.length) {
+            box.innerHTML = '<div class="empty">云端还没有存档</div>';
+            return;
+          }
+          box.innerHTML = `<table><thead><tr><th>存档码</th><th>最佳波数</th><th>击杀</th><th>更新时间</th><th>操作</th></tr></thead><tbody>${state.saves
+            .map(
+              (s) => `<tr>
+              <td class="code">${esc(s.code)}</td>
+              <td class="mono">${s.bestWave}</td>
+              <td class="mono">${s.kills}</td>
+              <td class="muted mono">${fmtTime(new Date(s.updatedAt).getTime())}</td>
+              <td><div class="row-actions">
+                <button class="btn small" data-save="${esc(s.code)}">查看</button>
+                <button class="btn small danger" data-del-save="${esc(s.code)}">删除</button>
+              </div></td></tr>`,
+            )
+            .join("")}</tbody></table>`;
+        } catch (err) {
+          const hint = err.status === 501
+            ? "没配 SUPABASE_SERVICE_KEY，看不了云存档"
+            : err.status === 502
+              ? "Supabase 拒绝访问：给 service_role 补 SELECT/DELETE 权限"
+              : err.message;
+          box.innerHTML = `<div class="empty">${esc(hint)}</div>`;
+        }
+      }
+
+      async function loadAudit() {
+        const box = $("#audit-body");
+        try {
+          const data = await api("/audit");
+          if (!data.audit.length) {
+            box.innerHTML = '<div class="empty">还没有操作记录</div>';
+            return;
+          }
+          box.innerHTML = `<table><thead><tr><th>时间</th><th>动作</th><th>对象</th><th>说明</th><th>IP</th></tr></thead><tbody>${data.audit
+            .map(
+              (a) => `<tr>
+              <td class="muted mono">${fmtTime(a.at)}</td>
+              <td>${esc(a.action)}</td>
+              <td class="code">${esc(a.target || "—")}</td>
+              <td class="muted">${esc(a.detail || "")}</td>
+              <td class="muted mono">${esc(a.ip || "")}</td>
+            </tr>`,
+            )
+            .join("")}</tbody></table>`;
+        } catch (err) {
+          box.innerHTML = `<div class="empty">${esc(err.message)}</div>`;
+        }
+      }
+
+      $("#btn-save-announce").addEventListener("click", async () => {
+        try {
+          await api("/settings", { method: "POST", body: { announcement: $("#announcement").value } });
+          toast("公告已保存");
+          refresh();
+        } catch (err) {
+          toast(`失败：${err.message}`, true);
+        }
+      });
+      $("#btn-clear-announce").addEventListener("click", async () => {
+        $("#announcement").value = "";
+        await api("/settings", { method: "POST", body: { announcement: "" } }).catch(() => {});
+        toast("公告已清空");
+        refresh();
+      });
+
+      $("#switch-maint").addEventListener("click", async () => {
+        const next = $("#switch-maint").getAttribute("aria-checked") !== "true";
+        if (next && !confirm("开启维护模式？新房间会被拒绝，已有的房间打完后结束。")) return;
+        try {
+          await api("/settings", { method: "POST", body: { maintenance: next } });
+          $("#switch-maint").setAttribute("aria-checked", String(next));
+          toast(next ? "维护模式已开启" : "维护模式已关闭");
+          refresh();
+        } catch (err) {
+          toast(`失败：${err.message}`, true);
+        }
+      });
+
+      boot();
+      setInterval(() => {
+        if ($("#app").hidden) return;
+        if (state.tab === "rooms" || state.tab === "overview") refresh();
+      }, 6000);
+    </script>
+  </body>
+</html>

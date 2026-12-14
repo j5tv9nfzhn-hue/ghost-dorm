@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#070810" />
+    <meta name="description" content="猛鬼宿舍 Web 版：守夜、升级、活到天亮。支持手机与电脑，双人私密联机。" />
+    <title>猛鬼宿舍 · 守夜</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230a0c16'/%3E%3Cpath d='M32 12c9 0 15 7 15 16v16c0 2-3 3-5 1l-3-3-3 3c-1 2-4 2-5 0l-3-3-3 3c-2 2-5 1-5-1V28c0-9 6-16 12-16z' fill='%23dfe9ff'/%3E%3Ccircle cx='26' cy='29' r='3' fill='%230b0d16'/%3E%3Ccircle cx='38' cy='29' r='3' fill='%230b0d16'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <div id="app">
+      <section id="screen-home" class="screen active">
+        <canvas id="menu-canvas" class="menu-canvas"></canvas>
+
+        <div class="home-ui">
+          <header class="home-top">
+            <div class="hud-chip">
+              <b id="home-best">0</b>
+              <span>最佳波数</span>
+            </div>
+            <div class="hud-chip">
+              <b id="home-kills">0</b>
+              <span>累计击杀</span>
+            </div>
+            <div class="spacer"></div>
+            <button class="icon-round" id="home-sound" aria-label="音效">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 9v6h4l5 4V5L8 9H4z" />
+                <path d="M16.5 8.5a5 5 0 0 1 0 7" />
+              </svg>
+            </button>
+          </header>
+
+          <div class="home-title-block">
+            <p class="home-kicker">302 号房 · 凌晨 0:00</p>
+            <h1 class="hand-title">猛鬼宿舍</h1>
+            <p class="hand-tag">沙沙响 · 猛鬼要来了</p>
+            <p class="home-announce" id="home-announce" hidden></p>
+          </div>
+
+          <div class="home-bottom">
+            <button class="resume-btn" id="btn-continue" data-go="solo" hidden>
+              <b>继续守夜</b>
+              <span id="continue-sub">第 1 波 · 门 100%</span>
+            </button>
+            <button class="play-btn" data-go="solo" id="btn-solo">
+              <span>开始游戏</span>
+            </button>
+            <div class="home-links">
+              <button class="wood-btn" data-go="duo">双人联机<span>房号私密</span></button>
+              <button class="wood-btn" data-go="save">云存档<span>存档码</span></button>
+              <button class="wood-btn" data-go="settings">设置<span>音效 · 昵称</span></button>
+            </div>
+            <div class="char-strip" id="char-strip"></div>
+            <div class="home-stats" id="home-stats" hidden></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="screen-duo" class="screen">
+        <header class="page-head">
+          <button class="back-btn" data-go="home" aria-label="返回">‹</button>
+          <h2>双人联机</h2>
+        </header>
+        <div class="duo-body">
+          <div class="duo-card">
+            <h3>创建房间</h3>
+            <p>生成 6 位房号，只发给你的室友。两个人，两扇门，谁的先倒谁输。</p>
+            <button class="big-btn primary" id="btn-host">
+              <span class="big-btn-main">创建私密房间</span>
+              <span class="big-btn-sub" id="net-hint">房号联机 · 需要联网</span>
+            </button>
+          </div>
+          <div class="duo-card">
+            <h3>加入房间</h3>
+            <p>输入室友发来的 6 位房号。</p>
+            <div class="code-row">
+              <input
+                id="join-code"
+                class="code-input"
+                inputmode="latin"
+                autocomplete="off"
+                autocapitalize="characters"
+                spellcheck="false"
+                maxlength="6"
+                placeholder="ABC123"
+                aria-label="房间码"
+              />
+              <button class="big-btn compact" id="btn-join">进入</button>
+            </div>
+          </div>
+          <p class="duo-note">
+            联机走 Cloudflare Durable Objects，房间里只有你们两个；房主的浏览器负责算这一局，网络只同步操作和状态。
+          </p>
+        </div>
+      </section>
+
+      <section id="screen-lobby" class="screen">
+        <header class="page-head">
+          <button class="back-btn" data-go="duo" aria-label="返回">‹</button>
+          <h2>房间</h2>
+        </header>
+        <div class="lobby-body">
+          <div class="lobby-code-card">
+            <p class="label">房间码</p>
+            <div class="lobby-code" id="lobby-code">------</div>
+            <button class="ghost-btn" id="btn-copy-code">复制房号</button>
+          </div>
+          <div class="lobby-slots">
+            <div class="slot filled" id="slot-host">
+              <div class="slot-avatar">你</div>
+              <div class="slot-info"><b id="lobby-host-name">你</b><span>房主</span></div>
+            </div>
+            <div class="slot waiting" id="slot-guest">
+              <div class="slot-avatar">?</div>
+              <div class="slot-info"><b id="lobby-guest-name">等待室友</b><span id="lobby-guest-sub">把房号发给他</span></div>
+            </div>
+          </div>
+          <div class="lobby-status" id="lobby-status">正在连接…</div>
+          <button class="big-btn primary" id="btn-start-duo" disabled>
+            <span class="big-btn-main">开始守夜</span>
+            <span class="big-btn-sub">室友进来后就能开局</span>
+          </button>
+        </div>
+      </section>
+
+      <section id="screen-game" class="screen">
+        <div class="game-main">
+          <div id="game-top">
+            <div class="chip" id="chip-wave">第 <b>1</b> 波</div>
+            <div class="chip dim" id="chip-next">下一波 00:12</div>
+            <div class="chip coins" id="chip-coins">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v10M9.5 9.5h5M9.5 14.5h5" /></svg>
+              <b>0</b>
+            </div>
+            <div class="chip dim" id="chip-kills">击杀 0</div>
+            <div class="chip rival" id="chip-rival" hidden>室友</div>
+            <div class="spacer"></div>
+            <button class="icon-btn" id="btn-sound" aria-label="音效">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" /><path d="M17 9a4 4 0 0 1 0 6" /></svg>
+            </button>
+            <button class="icon-btn" id="btn-pause" aria-label="暂停">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14M15 5v14" /></svg>
+            </button>
+          </div>
+          <div id="stage">
+            <canvas id="canvas"></canvas>
+            <div id="pause-veil" class="veil" hidden>
+              <p>已暂停</p>
+              <button class="big-btn primary" id="btn-resume">继续</button>
+              <button class="ghost-btn" id="btn-quit">离开这一局</button>
+            </div>
+          </div>
+        </div>
+        <aside id="panel">
+          <div id="panel-head">
+            <div class="panel-title">宿舍升级</div>
+            <div class="panel-sub" id="panel-sub">金币会从床里长出来</div>
+          </div>
+          <div id="actions"></div>
+          <div class="panel-foot" id="panel-foot">点炮位可以选炮台</div>
+        </aside>
+      </section>
+
+      <section id="screen-over" class="screen">
+        <div class="over-body">
+          <p class="over-kicker" id="over-kicker">守夜结束</p>
+          <h2 class="over-title" id="over-title">门被撞开了</h2>
+          <div class="over-stats" id="over-stats"></div>
+          <div class="over-badge" id="over-badge" hidden>新纪录</div>
+          <div class="over-actions">
+            <button class="big-btn primary" id="btn-again">
+              <span class="big-btn-main">再来一局</span>
+              <span class="big-btn-sub" id="again-sub">同样的规矩</span>
+            </button>
+            <button class="big-btn" id="btn-home">回宿舍</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="screen-save" class="screen">
+        <header class="page-head">
+          <button class="back-btn" data-go="home" aria-label="返回">‹</button>
+          <h2>云存档</h2>
+        </header>
+        <div class="page-body">
+          <div class="card">
+            <h3>你的存档码</h3>
+            <p class="muted">这串码就是你的存档钥匙。换设备、换浏览器，输入它就能把记录接回来。</p>
+            <div class="save-code" id="save-code">未生成</div>
+            <div class="row-2">
+              <button class="ghost-btn" id="btn-gen-code">生成新码</button>
+              <button class="ghost-btn" id="btn-copy-save">复制</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>同步</h3>
+            <p class="muted" id="cloud-state">云存档未配置，记录只存在这台设备上。</p>
+            <div class="row-2">
+              <button class="big-btn compact" id="btn-upload">上传到云端</button>
+              <button class="big-btn compact" id="btn-download">从云端拉取</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>用别人的码</h3>
+            <p class="muted">输入另一串存档码，把这台设备接过去。</p>
+            <div class="code-row">
+              <input id="restore-code" class="code-input wide" maxlength="12" placeholder="存档码" autocomplete="off" spellcheck="false" />
+              <button class="ghost-btn" id="btn-restore">覆盖本机</button>
+            </div>
+          </div>
+
+          <div class="card danger">
+            <h3>清空</h3>
+            <p class="muted">删掉这台设备上的所有记录与进行中的守夜。</p>
+            <button class="ghost-btn danger" id="btn-wipe">清除本地存档</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="screen-settings" class="screen">
+        <header class="page-head">
+          <button class="back-btn" data-go="home" aria-label="返回">‹</button>
+          <h2>设置</h2>
+        </header>
+        <div class="page-body">
+          <div class="card">
+            <h3>昵称</h3>
+            <p class="muted">双人联机时室友看到的名字。</p>
+            <input id="name-input" class="text-input" maxlength="12" placeholder="梁梁" autocomplete="off" />
+          </div>
+          <div class="card">
+            <div class="setting-row">
+              <div><b>音效</b><span class="muted">合成器现场做的，没有音频文件</span></div>
+              <button class="switch" id="switch-sound" role="switch" aria-checked="true"><i></i></button>
+            </div>
+            <div class="setting-row">
+              <div><b>震动反馈</b><span class="muted">手机上门被撞时会颤一下</span></div>
+              <button class="switch" id="switch-vibrate" role="switch" aria-checked="true"><i></i></button>
+            </div>
+          </div>
+          <div class="card">
+            <h3>关于</h3>
+            <p class="muted">
+              猛鬼宿舍 Web 版 · 单文件 Canvas 渲染，手机电脑同一套操作。<br />
+              联机：Cloudflare Durable Objects · 云存档：Supabase。
+            </p>
+            <p class="muted" id="build-info"></p>
+          </div>
+        </div>
+      </section>
+
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
+      <div id="sheet" class="sheet" hidden>
+        <div class="sheet-card" id="sheet-card"></div>
+      </div>
+    </div>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
