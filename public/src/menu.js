@@ -13,7 +13,7 @@ const WINDOWS = [
   { c: 2, r: 1, lit: null },
   { c: 3, r: 1, lit: null },
   { c: 0, r: 2, lit: "#ff5f6d", kind: "door", flicker: 1.7 },
-  { c: 1, r: 2, lit: null },
+  { c: 1, r: 2, lit: "#8fb4ff", kind: "stand", flicker: 1.4 },
   { c: 2, r: 2, lit: null },
   { c: 3, r: 2, lit: "#5ce1c9", kind: "two", flicker: 0.9 },
   { c: 0, r: 3, lit: null },
@@ -407,6 +407,167 @@ function hexA(hex, a) {
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 }
 
+function windowFigure(ctx, x, y, w, h, kind, t, seed) {
+  const sway = Math.sin(t * 0.55 + seed) * w * 0.018;
+  const breath = Math.sin(t * 0.9 + seed) * w * 0.006;
+  const cx = x + w * 0.5 + sway;
+  const ink = "rgba(4,5,11,0.9)";
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+  ctx.clip();
+  ctx.fillStyle = ink;
+  ctx.strokeStyle = ink;
+
+  const limb = (pts, width) => {
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i += 1) {
+      const [x0, y0] = pts[i - 1];
+      const [x1, y1] = pts[i];
+      ctx.quadraticCurveTo((x0 + x1) / 2, (y0 + y1) / 2, x1, y1);
+    }
+    ctx.lineWidth = width;
+    ctx.lineCap = "round";
+    ctx.stroke();
+  };
+
+  if (kind === "sit") {
+    const seatY = y + h * 0.66;
+    ctx.fillRect(x + w * 0.16, seatY - h * 0.01, w * 0.68, h * 0.045);
+    limb(
+      [
+        [cx - w * 0.12, seatY],
+        [cx - w * 0.16, seatY + h * 0.16],
+        [cx - w * 0.12, y + h * 0.9],
+      ],
+      w * 0.08,
+    );
+    limb(
+      [
+        [cx + w * 0.08, seatY],
+        [cx + w * 0.13, seatY + h * 0.18],
+        [cx + w * 0.1, y + h * 0.92],
+      ],
+      w * 0.08,
+    );
+    limb([[cx, seatY], [cx + breath, y + h * 0.44]], w * 0.19);
+    limb(
+      [
+        [cx - w * 0.05, y + h * 0.47],
+        [cx - w * 0.18, y + h * 0.6],
+        [cx - w * 0.14, seatY + h * 0.02],
+      ],
+      w * 0.055,
+    );
+    limb(
+      [
+        [cx + w * 0.05, y + h * 0.47],
+        [cx + w * 0.2, y + h * 0.57],
+        [cx + w * 0.23, seatY - h * 0.05],
+      ],
+      w * 0.055,
+    );
+    ctx.beginPath();
+    ctx.arc(cx + w * 0.01, y + h * 0.34 + breath, w * 0.095, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (kind === "hang") {
+    ctx.lineWidth = Math.max(1.4, w * 0.03);
+    ctx.beginPath();
+    ctx.moveTo(cx, y);
+    ctx.lineTo(cx, y + h * 0.22);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx, y + h * 0.3, w * 0.09, 0, Math.PI * 2);
+    ctx.fill();
+    limb([[cx, y + h * 0.36], [cx + sway * 0.6, y + h * 0.54], [cx + sway, y + h * 0.7]], w * 0.13);
+    for (const dir of [-1, 1]) {
+      limb(
+        [
+          [cx + dir * w * 0.06, y + h * 0.42],
+          [cx + dir * w * 0.15, y + h * 0.56],
+          [cx + dir * w * 0.1, y + h * 0.78],
+        ],
+        w * 0.05,
+      );
+      limb(
+        [
+          [cx + dir * w * 0.03, y + h * 0.7],
+          [cx + dir * w * 0.07, y + h * 0.85],
+          [cx + dir * w * 0.04, y + h * 0.98],
+        ],
+        w * 0.055,
+      );
+    }
+  } else if (kind === "two") {
+    for (const [dir, scale] of [
+      [-1, 0.96],
+      [1, 0.78],
+    ]) {
+      const bx = cx + dir * w * 0.17;
+      const top = y + h * (0.36 + (1 - scale) * 0.18);
+      limb(
+        [
+          [bx - w * 0.02, top + h * 0.32],
+          [bx - w * 0.03, y + h * 0.94],
+        ],
+        w * 0.05 * scale,
+      );
+      limb(
+        [
+          [bx + w * 0.02, top + h * 0.32],
+          [bx + w * 0.03, y + h * 0.94],
+        ],
+        w * 0.05 * scale,
+      );
+      limb([[bx, top + h * 0.08], [bx, top + h * 0.34]], w * 0.12 * scale);
+      limb(
+        [
+          [bx, top + h * 0.13],
+          [bx + dir * w * 0.06, top + h * 0.24],
+          [bx + dir * w * 0.09, top + h * 0.32],
+        ],
+        w * 0.035,
+      );
+      ctx.beginPath();
+      ctx.arc(bx, top, w * 0.065 * scale, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else {
+    const top = y + h * 0.3;
+    limb(
+      [
+        [cx - w * 0.02, y + h * 0.66],
+        [cx - w * 0.05, y + h * 0.94],
+      ],
+      w * 0.06,
+    );
+    limb(
+      [
+        [cx + w * 0.02, y + h * 0.66],
+        [cx + w * 0.05, y + h * 0.94],
+      ],
+      w * 0.06,
+    );
+    limb([[cx, top + h * 0.12], [cx, y + h * 0.68]], w * 0.13);
+    for (const dir of [-1, 1]) {
+      limb(
+        [
+          [cx + dir * w * 0.04, top + h * 0.16],
+          [cx + dir * w * 0.11, top + h * 0.34],
+          [cx + dir * w * 0.09, top + h * 0.55],
+        ],
+        w * 0.04,
+      );
+    }
+    ctx.beginPath();
+    ctx.arc(cx, top, w * 0.075, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
 function drawWindow(ctx, x, y, w, h, win, t, r) {
   const flick = win.lit ? 0.82 + Math.sin(t * (1.4 + (win.flicker || 1)) + win.c) * 0.1 : 0;
   inkRect(ctx, x - w * 0.05, y - h * 0.05, w * 1.1, h * 1.1, {
@@ -443,36 +604,8 @@ function drawWindow(ctx, x, y, w, h, win, t, r) {
     ctx.beginPath();
     ctx.rect(x, y, w, h);
     ctx.clip();
-    ctx.fillStyle = "rgba(6,8,14,0.82)";
-    if (win.kind === "sit") {
-      ctx.beginPath();
-      ctx.ellipse(x + w * 0.5, y + h * 0.74, w * 0.24, h * 0.34, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(x + w * 0.5, y + h * 0.34, w * 0.15, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (win.kind === "hang") {
-      ctx.strokeStyle = "rgba(6,8,14,0.85)";
-      ctx.lineWidth = Math.max(2, w * 0.03);
-      ctx.beginPath();
-      ctx.moveTo(x + w * 0.52, y);
-      ctx.lineTo(x + w * 0.52, y + h * 0.45);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.ellipse(x + w * 0.52, y + h * 0.62, w * 0.13, h * 0.24, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(x + w * 0.52, y + h * 0.36, w * 0.11, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (win.kind === "two") {
-      for (const dir of [-1, 1]) {
-        ctx.beginPath();
-        ctx.ellipse(x + w * 0.5 + dir * w * 0.2, y + h * 0.7, w * 0.16, h * 0.28, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(x + w * 0.5 + dir * w * 0.2, y + h * 0.32, w * 0.12, 0, Math.PI * 2);
-        ctx.fill();
-      }
+    if (win.kind === "sit" || win.kind === "hang" || win.kind === "two" || win.kind === "stand") {
+      windowFigure(ctx, x, y, w, h, win.kind, t, win.c * 17 + win.r * 5 + 3);
     } else if (win.kind === "door") {
       ctx.fillStyle = "rgba(60,6,12,0.9)";
       ctx.fillRect(x, y, w, h);

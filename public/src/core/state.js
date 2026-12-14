@@ -4,11 +4,13 @@ import {
   SPAWN_X,
   GHOSTS,
   ROOMS,
+  ROOM,
   TURRETS,
   WALL,
   WORLD,
   bedCost,
   bedIncome,
+  bedRect,
   doorCost,
   doorHp,
   repairCost,
@@ -60,6 +62,11 @@ function newPlayer(idx, name, charId) {
     door: { lvl: 1, hp, maxHp: hp },
     turrets: [null, null, null],
     alive: true,
+    hp: BAL.breach.hp,
+    hpMax: BAL.breach.hp,
+    breached: false,
+    breachAt: -1,
+    drainAcc: 0,
     shieldUntil: -1,
     shieldCd: -1,
     flashCd: -1,
@@ -118,6 +125,17 @@ export function tick(g, dt) {
     p.coins += bedIncome(p.bed.lvl) * dt * modsOf(p).income;
     g.stats.earned += bedIncome(p.bed.lvl) * dt * modsOf(p).income;
     runTurrets(g, p, dt);
+  }
+
+  for (const p of g.players) {
+    if (!p.alive || !p.breached) continue;
+    p.hp = Math.max(0, p.hp - BAL.breach.drain * dt);
+    p.drainAcc += dt;
+    if (p.drainAcc >= BAL.breach.eventEvery) {
+      p.drainAcc = 0;
+      pushEvent(g, { e: "drain", pi: p.idx, hp: Math.round(p.hp) });
+    }
+    if (p.hp <= 0) eliminate(g, p);
   }
 
   updateGhosts(g, dt);
@@ -185,8 +203,13 @@ function spawnGhost(g, typeKey, pi) {
 }
 
 function retarget(g, ghost) {
-  const alive = g.players.filter((p) => p.alive && p.idx !== ghost.pi);
-  if (!alive.length) return;
+  const alive = g.players.filter((p) => p.alive && !p.breached && p.idx !== ghost.pi);
+  if (!alive.length) {
+    ghost.phase = "idle";
+    ghost.path = [];
+    ghost.feasting = false;
+    return;
+  }
   const target = alive[Math.floor(nextRandom(g) * alive.length)];
   const room = roomOf(g.mode, target.idx);
   ghost.pi = target.idx;
@@ -225,8 +248,12 @@ function updateGhosts(g, dt) {
 
     gh.phase = "attack";
     const p = g.players[gh.pi];
-    if (!p || !p.alive) {
+    if (!p || !p.alive || p.breached) {
       retarget(g, gh);
+      continue;
+    }
+    if (gh.feasting) {
+      gh.phase = "feast";
       continue;
     }
     gh.atkCd -= dt;
@@ -239,8 +266,31 @@ function updateGhosts(g, dt) {
       p.hurt = 0.2;
       g.stats.damage += dmg;
       pushEvent(g, { e: "door", pi: p.idx, dmg, shield });
-      if (p.door.hp <= 0) eliminate(g, p);
+      if (p.door.hp <= 0 && !p.breached) breach(g, p, gh);
     }
+  }
+}
+
+function breach(g, p, gh) {
+  if (p.breached || !p.alive) return;
+  p.breached = true;
+  p.breachAt = g.t;
+  p.door.hp = 0;
+  p.hp = p.hpMax;
+  p.drainAcc = 0;
+  const room = roomOf(g.mode, p.idx);
+  const bed = bedRect(room);
+  gh.feasting = true;
+  gh.phase = "enter";
+  gh.atkCd = 0.4;
+  gh.path = [
+    [room.doorX, WALL.y + 64],
+    [room.doorX + (p.idx === 0 ? 42 : -42), ROOM.y + 150],
+    [bed.x + bed.w * 0.62, bed.y + bed.h * 0.46],
+  ];
+  pushEvent(g, { e: "breach", pi: p.idx, type: gh.type, x: room.doorX, y: WALL.y });
+  for (const other of g.ghosts) {
+    if (other !== gh && other.pi === p.idx) retarget(g, other);
   }
 }
 
@@ -356,6 +406,7 @@ export function applyAction(g, pi, action) {
   if (!p) return fail("无此玩家");
   if (g.status !== "playing") return fail("本局已结束");
   if (!p.alive) return fail("你已被淘汰");
+  if (p.breached) return fail("门已经破了，你动不了");
   const act = action || {};
 
   switch (act.type) {
@@ -500,6 +551,10 @@ export function netSnapshot(g, events = []) {
       doorMax: p.door.maxHp,
       turrets: p.turrets.map((t) => (t ? { type: t.type, lvl: t.lvl, cd: round(t.cd, 2) } : null)),
       alive: p.alive,
+      hp: round(p.hp, 1),
+      hpMax: p.hpMax,
+      breached: p.breached,
+      breachAt: round(p.breachAt, 2),
       shieldUntil: round(p.shieldUntil, 2),
       shieldCd: round(p.shieldCd, 2),
       flashCd: round(p.flashCd, 2),
@@ -516,6 +571,7 @@ export function netSnapshot(g, events = []) {
       hp: round(gh.hp, 1),
       maxHp: gh.maxHp,
       phase: gh.phase,
+      feasting: Boolean(gh.feasting),
       stunUntil: round(gh.stunUntil, 2),
       slowUntil: round(gh.slowUntil, 2),
       hurt: round(gh.hurt, 2),
@@ -553,6 +609,10 @@ export function applySnapshot(g, s) {
     p.door.maxHp = d.doorMax;
     p.turrets = d.turrets.map((t) => (t ? { type: t.type, lvl: t.lvl, cd: t.cd } : null));
     p.alive = d.alive;
+    p.hp = d.hp;
+    p.hpMax = d.hpMax;
+    p.breached = Boolean(d.breached);
+    p.breachAt = d.breachAt;
     p.shieldUntil = d.shieldUntil;
     p.shieldCd = d.shieldCd;
     p.flashCd = d.flashCd;
@@ -581,6 +641,13 @@ export function restoreRun(raw) {
     if (!Array.isArray(parsed.players) || !Array.isArray(parsed.ghosts)) return null;
     parsed.events = [];
     parsed.rand = parsed.rand >>> 0;
+    for (const p of parsed.players) {
+      if (typeof p.hpMax !== "number") p.hpMax = BAL.breach.hp;
+      if (typeof p.hp !== "number") p.hp = p.hpMax;
+      if (typeof p.breached !== "boolean") p.breached = false;
+      if (typeof p.breachAt !== "number") p.breachAt = -1;
+      if (typeof p.drainAcc !== "number") p.drainAcc = 0;
+    }
     return parsed;
   } catch {
     return null;

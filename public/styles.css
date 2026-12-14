@@ -373,7 +373,7 @@ input {
   position: relative;
   flex: 0 0 auto;
   width: 74px;
-  padding: 4px 4px 6px;
+  padding: 18px 4px 6px;
   border-radius: 8px;
   border: 2px solid rgba(8, 9, 14, 0.85);
   background: linear-gradient(180deg, rgba(42, 42, 52, 0.94), rgba(23, 23, 30, 0.96));
@@ -413,15 +413,18 @@ input {
 .char-card.active::after {
   content: "使用中";
   position: absolute;
-  top: -8px;
+  top: 2px;
   left: 50%;
   transform: translateX(-50%) rotate(-2deg);
   padding: 1px 7px;
   border-radius: 4px;
   background: #e6b45c;
   color: #241a10;
-  font-size: 9px;
+  font-size: 8.5px;
   font-weight: 900;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
 }
 
 .home-stats {
@@ -779,7 +782,10 @@ input {
 #screen-game {
   overflow: hidden;
   padding: 0;
-  background: #04050b;
+  background:
+    radial-gradient(120% 70% at 50% -10%, rgba(30, 42, 70, 0.55), rgba(4, 5, 11, 0) 60%),
+    radial-gradient(90% 60% at 50% 110%, rgba(16, 30, 36, 0.5), rgba(4, 5, 11, 0) 70%),
+    #04050b;
 }
 
 #screen-game.active {
@@ -851,6 +857,31 @@ input {
   color: var(--amber);
   border-color: rgba(247, 178, 103, 0.28);
   background: rgba(40, 28, 14, 0.7);
+}
+
+.chip.hp {
+  color: #ffd7dc;
+  border-color: rgba(255, 95, 109, 0.5);
+  background: rgba(64, 10, 18, 0.72);
+  font-variant-numeric: tabular-nums;
+}
+
+.chip.hp b {
+  color: #ff8f9d;
+}
+
+.chip.hp.danger {
+  animation: hpPulse 0.85s ease-in-out infinite;
+}
+
+@keyframes hpPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 rgba(255, 95, 109, 0);
+  }
+  50% {
+    box-shadow: 0 0 16px rgba(255, 95, 109, 0.45);
+  }
 }
 
 .chip.warn {
@@ -937,8 +968,13 @@ input {
 #panel {
   flex: 0 0 auto;
   padding: 8px 10px calc(10px + var(--safe-b));
-  background: linear-gradient(180deg, rgba(11, 14, 24, 0.86), rgba(7, 9, 16, 0.98));
-  border-top: 1px solid var(--line);
+  background:
+    linear-gradient(180deg, rgba(24, 22, 28, 0.94), rgba(8, 10, 18, 0.99)),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.012) 0 2px, rgba(0, 0, 0, 0) 2px 5px);
+  border-top: 1px solid rgba(230, 180, 92, 0.2);
+  box-shadow:
+    0 -14px 34px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 214, 170, 0.08);
 }
 
 #panel-head {

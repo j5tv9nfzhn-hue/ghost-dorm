@@ -1,6 +1,6 @@
 {
   "name": "ghost-dorm",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "description": "猛鬼宿舍 Web 版 —— 单人守夜 + 双人私密联机 + 云存档",

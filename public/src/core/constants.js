@@ -37,6 +37,7 @@ export const BAL = {
   repair: { healRatio: 0.3, costRatio: 0.13 },
   flash: { cost: 35, cd: 15, dur: 2.6, radius: 520 },
   shield: { cost: 45, cd: 19, dur: 5 },
+  breach: { hp: 100, drain: 9.5, eventEvery: 0.5 },
   wave: {
     firstAt: 12,
     interval: 26,

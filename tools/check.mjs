@@ -24,7 +24,7 @@ for (const file of files) {
 }
 console.log(`语法检查：${files.length - failed}/${files.length} 通过`);
 
-for (const script of ["tools/sim.mjs", "tools/cloud-test.mjs"]) {
+for (const script of ["tools/sim.mjs", "tools/cloud-test.mjs", "tools/render-smoke.mjs"]) {
   try {
     execFileSync(process.execPath, [script], { stdio: "inherit" });
   } catch {

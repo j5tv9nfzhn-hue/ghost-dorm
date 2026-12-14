@@ -620,6 +620,9 @@ export function drawChar(ctx, char, x, y, h, opts = {}) {
 export function drawCharHead(ctx, char, x, y, r, opts = {}) {
   const rand = seeded(opts.seed || 4211);
   const s = r / 18.5;
+  const awake = Boolean(opts.awake);
+  const fear = Math.max(0, Math.min(1, opts.fear || 0));
+  const blink = Math.max(0, Math.min(1, opts.blink || 0));
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(opts.tilt || 0);
@@ -630,13 +633,50 @@ export function drawCharHead(ctx, char, x, y, r, opts = {}) {
   inkCircle(ctx, r * 0.12, r * 0.1, r * 0.94, { fill: char.skin, stroke: "rgba(10,11,18,0.45)", lineWidth: 1.3 * s, rand, amp: 0.4 });
   ctx.strokeStyle = "rgba(20,16,24,0.8)";
   ctx.lineWidth = Math.max(1, 1.5 * s);
-  ctx.beginPath();
-  ctx.arc(r * 0.62, r * 0.06, r * 0.2, 0.25, Math.PI - 0.25);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(r * 0.48, r * 0.5);
-  ctx.lineTo(r * 0.72, r * 0.48);
-  ctx.stroke();
+  if (awake && blink < 0.6) {
+    const eyeW = r * (0.2 + fear * 0.09);
+    const eyeH = r * (0.18 + fear * 0.15);
+    ctx.fillStyle = "#f6f1e7";
+    ctx.beginPath();
+    ctx.ellipse(r * 0.62, r * 0.02, eyeW, eyeH, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(20,16,24,0.55)";
+    ctx.beginPath();
+    ctx.ellipse(r * 0.62, r * 0.02, eyeW, eyeH, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = "#120f19";
+    ctx.beginPath();
+    ctx.arc(r * 0.66, r * 0.04, r * (0.07 + fear * 0.02), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,0.85)";
+    ctx.beginPath();
+    ctx.arc(r * 0.69, r * -0.01, r * 0.025, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(24,18,24,0.8)";
+    ctx.beginPath();
+    ctx.moveTo(r * 0.42, r * -0.26 - fear * r * 0.06);
+    ctx.lineTo(r * 0.84, r * -0.2 - fear * r * 0.12);
+    ctx.stroke();
+    if (fear > 0.35) {
+      ctx.fillStyle = "rgba(30,12,18,0.85)";
+      ctx.beginPath();
+      ctx.ellipse(r * 0.58, r * 0.46, r * 0.12, r * 0.16, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(r * 0.46, r * 0.5);
+      ctx.lineTo(r * 0.72, r * 0.48);
+      ctx.stroke();
+    }
+  } else {
+    ctx.beginPath();
+    ctx.arc(r * 0.62, r * 0.06, r * 0.2, 0.25, Math.PI - 0.25);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(r * 0.48, r * 0.5);
+    ctx.lineTo(r * 0.72, r * 0.48);
+    ctx.stroke();
+  }
   if (char.style === "tophat") {
     ctx.fillStyle = "#1a1822";
     ctx.beginPath();

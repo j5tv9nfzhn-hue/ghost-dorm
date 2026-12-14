@@ -273,11 +273,23 @@ export function createUI() {
     waveEl.innerHTML = `第 <b>${g.wave}</b> 波`;
     const nextEl = document.getElementById("chip-next");
     const remain = Math.max(0, g.nextWaveAt - g.t);
+    const breached = Boolean(p.breached);
     const lowDoor = p.door.hp / p.door.maxHp < 0.3;
-    nextEl.classList.toggle("warn", lowDoor);
-    nextEl.textContent = lowDoor ? "门快撑不住了" : `下一波 ${fmtTime(remain)}`;
+    nextEl.classList.toggle("warn", breached || lowDoor);
+    nextEl.textContent = breached ? "门被撞开了" : lowDoor ? "门快撑不住了" : `下一波 ${fmtTime(remain)}`;
     document.querySelector("#chip-coins b").textContent = String(Math.floor(p.coins));
     document.getElementById("chip-kills").textContent = `击杀 ${g.stats.kills}`;
+
+    const hpEl = document.getElementById("chip-hp");
+    if (hpEl) {
+      if (breached) {
+        hpEl.hidden = false;
+        hpEl.classList.toggle("danger", p.hp <= p.hpMax * 0.35);
+        hpEl.innerHTML = `命 <b>${Math.max(0, Math.ceil(p.hp))}</b>`;
+      } else {
+        hpEl.hidden = true;
+      }
+    }
 
     const rival = document.getElementById("chip-rival");
     if (g.mode === "duo" && g.players[1 - meIdx]) {
@@ -402,6 +414,7 @@ export function createUI() {
 
   function renderSettings(settings, name) {
     document.getElementById("switch-sound").setAttribute("aria-checked", String(Boolean(settings.sound)));
+    document.getElementById("switch-music").setAttribute("aria-checked", String(settings.music !== false));
     document.getElementById("switch-vibrate").setAttribute("aria-checked", String(Boolean(settings.vibrate)));
     const input = document.getElementById("name-input");
     if (document.activeElement !== input) input.value = name || "";
@@ -535,6 +548,7 @@ export function createUI() {
   document.getElementById("btn-wipe").addEventListener("click", () => emit("wipe"));
   document.getElementById("switch-sound").addEventListener("click", () => emit("toggle-sound"));
   document.getElementById("switch-vibrate").addEventListener("click", () => emit("toggle-vibrate"));
+  document.getElementById("switch-music").addEventListener("click", () => emit("toggle-music"));
   document.getElementById("name-input").addEventListener("input", (e) => {
     emit("name", e.target.value);
   });

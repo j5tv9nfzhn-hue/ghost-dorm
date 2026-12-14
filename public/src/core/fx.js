@@ -1,4 +1,4 @@
-import { ROOM, WALL, roomOf } from "./constants.js";
+import { ROOM, WALL, bedRect, roomOf } from "./constants.js";
 
 const TAU = Math.PI * 2;
 
@@ -146,6 +146,29 @@ export function fxFromEvents(fx, events, mode = "solo") {
       case "build": {
         const room = roomOf(mode, ev.pi);
         fxBurst(fx, room.doorX, WALL.y + 120, "#8ef0d6", 10, 70);
+        break;
+      }
+      case "breach": {
+        const room = roomOf(mode, ev.pi);
+        fx.shake = 22;
+        fx.flash = 0.6;
+        fxBurst(fx, room.doorX, WALL.y + 26, "#ff5a6e", 26, 190);
+        fx.rings.push({ x: room.doorX, y: WALL.y + 26, r: 18, life: 0.75, max: 0.75, color: "#ff8f9d" });
+        break;
+      }
+      case "drain": {
+        const room = roomOf(mode, ev.pi);
+        const bed = bedRect(room);
+        for (let i = 0; i < 2; i++) {
+          part(fx, bed.x + bed.w * 0.64, bed.y + bed.h * 0.32, {
+            vx: (Math.random() - 0.5) * 26,
+            vy: -22 - Math.random() * 24,
+            life: 0.45 + Math.random() * 0.3,
+            size: 1.6 + Math.random() * 2,
+            color: i % 2 ? "#ff8f9d" : "#ffd166",
+            drag: 1.4,
+          });
+        }
         break;
       }
       default:

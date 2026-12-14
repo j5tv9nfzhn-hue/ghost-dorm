@@ -1,10 +1,15 @@
+import { createMusic } from "./music.js";
+
 const SHOT_GAP = 0.045;
 
 export function createAudio() {
   let ac = null;
   let master = null;
+  let musicBus = null;
   let noiseBuf = null;
   let enabled = true;
+  let musicOn = true;
+  const music = createMusic();
   const last = new Map();
 
   function ensure() {
@@ -15,6 +20,11 @@ export function createAudio() {
     master = ac.createGain();
     master.gain.value = 0.55;
     master.connect(ac.destination);
+    musicBus = ac.createGain();
+    musicBus.gain.value = musicOn ? 0.32 : 0.0001;
+    musicBus.connect(master);
+    music.attach(ac, musicBus);
+    music.setEnabled(musicOn);
     const len = Math.floor(ac.sampleRate * 0.5);
     noiseBuf = ac.createBuffer(1, len, ac.sampleRate);
     const data = noiseBuf.getChannelData(0);
@@ -129,6 +139,15 @@ export function createAudio() {
         tone({ freq: 220, to: 55, dur: 1.2, type: "sawtooth", gain: 0.16 });
         noise({ dur: 1.0, gain: 0.12, freq: 200, type: "lowpass" });
         break;
+      case "breach":
+        tone({ freq: 96, to: 38, dur: 0.7, type: "sawtooth", gain: 0.15 });
+        noise({ dur: 0.55, gain: 0.18, freq: 260, q: 0.7, type: "lowpass" });
+        break;
+      case "drain":
+        if (!gate("drain", 0.3)) return;
+        tone({ freq: 210, to: 120, dur: 0.22, type: "triangle", gain: 0.055 });
+        noise({ dur: 0.2, gain: 0.05, freq: 420, q: 1.2, type: "lowpass" });
+        break;
       case "win":
         [523, 659, 784, 1046].forEach((f, i) => tone({ freq: f, dur: 0.24, type: "triangle", gain: 0.11, delay: i * 0.11 }));
         break;
@@ -147,8 +166,30 @@ export function createAudio() {
       enabled = !!v;
       if (master) master.gain.value = enabled ? 0.55 : 0;
     },
+    setScene(name) {
+      music.setScene(name);
+    },
+    setIntensity(v) {
+      music.setIntensity(v);
+    },
+    setPaused(v) {
+      music.setPaused(v);
+    },
+    setMusicEnabled(v) {
+      musicOn = !!v;
+      if (musicBus) {
+        const t = ac.currentTime;
+        musicBus.gain.cancelScheduledValues(t);
+        musicBus.gain.setValueAtTime(musicBus.gain.value, t);
+        musicBus.gain.linearRampToValueAtTime(musicOn ? 0.32 : 0.0001, t + 0.5);
+      }
+      music.setEnabled(musicOn);
+    },
     get enabled() {
       return enabled;
+    },
+    get musicEnabled() {
+      return musicOn;
     },
   };
 }

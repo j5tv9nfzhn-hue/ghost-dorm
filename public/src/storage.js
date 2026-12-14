@@ -5,7 +5,7 @@ export const DEFAULT_PROFILE = {
   v: 1,
   name: "",
   char: "",
-  settings: { sound: true, vibrate: true },
+  settings: { sound: true, vibrate: true, music: true },
   stats: { bestWave: 0, bestScore: 0, runs: 0, wins: 0, kills: 0, seconds: 0 },
   cloudCode: "",
   lastSync: 0,
@@ -73,7 +73,7 @@ export function applyResult(profile, result) {
 export function cloudPayload(profile) {
   return {
     name: profile.name,
-    settings: { sound: !!profile.settings.sound, vibrate: !!profile.settings.vibrate },
+    settings: { sound: !!profile.settings.sound, vibrate: !!profile.settings.vibrate, music: !!profile.settings.music },
     stats: { ...profile.stats },
     savedAt: Date.now(),
   };

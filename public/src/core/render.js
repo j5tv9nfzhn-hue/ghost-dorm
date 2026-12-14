@@ -115,6 +115,28 @@ export function createRenderer(canvas) {
       ctx.restore();
     }
     drawVignette(ctx, V);
+    if (view && view.me != null) {
+      const me = g.players[view.me];
+      if (me && me.breached) {
+        const k = 1 - Math.max(0, me.hp / me.hpMax);
+        const pulse = 0.5 + Math.sin(t * 5) * 0.25;
+        const vg = ctx.createRadialGradient(
+          V.x + V.w * 0.5,
+          V.y + V.h * 0.55,
+          V.w * 0.2,
+          V.x + V.w * 0.5,
+          V.y + V.h * 0.55,
+          V.w * 0.85,
+        );
+        vg.addColorStop(0, "rgba(120,6,16,0)");
+        vg.addColorStop(0.6, `rgba(150,10,24,${0.08 + k * 0.14})`);
+        vg.addColorStop(1, `rgba(210,20,40,${0.22 + k * 0.28 + pulse * 0.06})`);
+        ctx.save();
+        ctx.fillStyle = vg;
+        ctx.fillRect(V.x, V.y, V.w, V.h);
+        ctx.restore();
+      }
+    }
     drawNoise(ctx, noise, t, V);
     for (let i = 0; i < g.players.length; i++) {
       drawNamePlate(ctx, g, g.players[i], rooms[i] || rooms[0], view && view.me);
@@ -596,6 +618,69 @@ function drawRoom(ctx, g, p, room, t, view) {
   }
 }
 
+function drawSleeperArms(ctx, char, cx, cy, t, breached) {
+  const breath = Math.sin(t * 1.4) * 1.6;
+  const shake = breached ? Math.sin(t * 26) * 1.8 : 0;
+  const arms = breached
+    ? [
+        [
+          [-6, 26],
+          [-16, 12],
+          [-22, -2],
+        ],
+        [
+          [4, 28],
+          [16, 14],
+          [22, 0],
+        ],
+      ]
+    : [
+        [
+          [-8, 26],
+          [-22, 34 + breath],
+          [-34, 40 + breath],
+        ],
+        [
+          [2, 30],
+          [10, 40 + breath],
+          [18, 44 + breath],
+        ],
+      ];
+
+  for (const arm of arms) {
+    const pts = arm.map(([x, y]) => [cx + x + shake, cy + y]);
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i += 1) ctx.lineTo(pts[i][0], pts[i][1]);
+    ctx.strokeStyle = "rgba(8,9,14,0.88)";
+    ctx.lineWidth = 12;
+    ctx.lineCap = "round";
+    ctx.stroke();
+    ctx.strokeStyle = char.cloth;
+    ctx.lineWidth = 9;
+    ctx.stroke();
+
+    const last = pts[pts.length - 1];
+    ctx.fillStyle = char.clothDark;
+    ctx.beginPath();
+    ctx.arc(last[0], last[1], 4.4, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = char.skin;
+    ctx.strokeStyle = "rgba(20,16,24,0.75)";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(last[0], last[1], 3.6, 0, TAU);
+    ctx.fill();
+    ctx.stroke();
+    for (let i = -1; i <= 1; i += 1) {
+      ctx.beginPath();
+      ctx.moveTo(last[0] + i * 2.2, last[1] + 1);
+      ctx.lineTo(last[0] + i * 2.6, last[1] + 4.4);
+      ctx.stroke();
+    }
+  }
+}
+
 function drawBed(ctx, p, room, t) {
   const bed = bedRect(room);
   const lvl = p.bed.lvl;
@@ -719,10 +804,34 @@ function drawBed(ctx, p, room, t) {
   rr(ctx, px + pw - 7, py - 3, 8, ph + 6, 3);
   ctx.stroke();
 
-  // 睡着的室友
+  // 椅子上的人：露出上半身、手臂和表情
   const headX = pillowX + pillowW / 2 + 2;
-  const headY = py + ph / 2 - 2;
-  drawCharHead(ctx, getChar(p.char || DEFAULT_CHAR), headX, headY, 15, { tilt: 0.34 });
+  const headY = py + ph / 2 - 2 - (p.breached ? 3 : 0);
+  const sleeper = getChar(p.char || DEFAULT_CHAR);
+  if (p.alive) drawSleeperArms(ctx, sleeper, headX, headY, t, p.breached);
+
+  if (p.breached) {
+    const pulse = 0.45 + Math.sin(t * 6.5) * 0.2;
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    const rg = ctx.createRadialGradient(headX - 10, headY, 6, headX - 10, headY, 122);
+    rg.addColorStop(0, `rgba(255,74,94,${0.15 + pulse * 0.18})`);
+    rg.addColorStop(1, "rgba(255,74,94,0)");
+    ctx.fillStyle = rg;
+    ctx.beginPath();
+    ctx.arc(headX - 10, headY, 122, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  const fear = p.breached ? Math.min(1, 0.55 + (1 - p.hp / p.hpMax) * 0.45) : 0;
+  const blink = !p.breached && Math.sin(t * 1.1 + p.idx * 2.3) > 0.999 ? 1 : 0;
+  drawCharHead(ctx, sleeper, headX, headY, 15, {
+    tilt: p.breached ? 0.1 : 0.34,
+    awake: p.breached,
+    fear,
+    blink,
+  });
 
   // 升级呼吸光
   ctx.globalAlpha = 0.16 + breathe * 0.06 + lvl * 0.015;
@@ -743,7 +852,7 @@ function drawBed(ctx, p, room, t) {
   }
 
   // Zzz
-  if (p.alive) {
+  if (p.alive && !p.breached) {
     ctx.save();
     ctx.fillStyle = "#cfe4ff";
     const zx = px + pw + 14;
@@ -1087,6 +1196,46 @@ function drawGhost(ctx, gh, t, g) {
   ctx.shadowBlur = 24;
   ctx.fill();
   ctx.shadowBlur = 0;
+
+  const feast = Boolean(gh.feasting);
+  const armWave = t * 3.2 + gh.bob;
+  for (const dir of [-1, 1]) {
+    const shoulderX = dir * halfW * 0.86;
+    const shoulderY = -h * 0.36;
+    const handX = dir * (halfW * 0.72 + (feast ? 10 : 4)) + Math.sin(armWave + dir) * (feast ? 3 : 6);
+    const handY = feast ? -h * 0.14 : -h * 0.2 + Math.sin(armWave * 0.8 + dir) * 5;
+    ctx.beginPath();
+    ctx.moveTo(shoulderX, shoulderY);
+    ctx.quadraticCurveTo(dir * halfW * 1.12, -h * 0.26, handX, handY);
+    ctx.strokeStyle = `rgba(${auraCol},0.24)`;
+    ctx.lineWidth = Math.max(9, w * 0.17);
+    ctx.lineCap = "round";
+    ctx.stroke();
+    ctx.strokeStyle = `rgba(${auraCol},0.5)`;
+    ctx.lineWidth = Math.max(5, w * 0.1);
+    ctx.stroke();
+    ctx.strokeStyle = `rgba(${auraCol},0.85)`;
+    ctx.lineWidth = 2;
+    for (let i = -1; i <= 1; i += 1) {
+      ctx.beginPath();
+      ctx.moveTo(handX, handY);
+      ctx.lineTo(handX + dir * 6 + i * 4, handY + 10 + Math.abs(i) * 2);
+      ctx.stroke();
+    }
+  }
+
+  if (feast) {
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    const rg = ctx.createRadialGradient(0, -h * 0.2, 4, 0, -h * 0.2, w * 0.9);
+    rg.addColorStop(0, "rgba(255,70,90,0.26)");
+    rg.addColorStop(1, "rgba(255,70,90,0)");
+    ctx.fillStyle = rg;
+    ctx.beginPath();
+    ctx.arc(0, -h * 0.2, w * 0.9, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
 
   const eyeY = -h * 0.58;
   const eyeDx = w * 0.17;

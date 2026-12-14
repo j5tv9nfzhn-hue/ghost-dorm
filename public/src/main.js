@@ -48,6 +48,7 @@ const S = {
   partnerChar: "",
   uiAcc: 0,
   saveAcc: 0,
+  musicAcc: 0,
 };
 
 const profile = loadProfile();
@@ -155,6 +156,7 @@ function begin({ game, me, host, mode, role }) {
   S.netQueue = [];
   S.uiAcc = 0;
   S.saveAcc = 0;
+  S.musicAcc = 0;
   S.duoFinished = false;
   fx.banner = null;
   ui.show("game");
@@ -162,6 +164,8 @@ function begin({ game, me, host, mode, role }) {
   ui.setHud(game, me);
   requestAnimationFrame(resizeCanvas);
   audio.unlock();
+  audio.setScene("game");
+  audio.setPaused(false);
 }
 
 function startSolo(resume) {
@@ -212,6 +216,8 @@ function finishRun(result, record) {
   persist(profile);
   ui.showResult(result, isRecord);
   audio.play(result.mode === "duo" ? (result.won ? "win" : "lose") : "lose");
+  audio.setScene("over");
+  audio.setIntensity(0);
   if (cloud.enabled && profile.cloudCode) {
     pushCloud(false);
   }
@@ -351,6 +357,14 @@ function playEvents(events) {
         audio.play("dead");
         vibrate([50, 40, 90]);
         break;
+      case "breach":
+        audio.play("breach");
+        vibrate([70, 50, 140]);
+        break;
+      case "drain":
+        audio.play("drain");
+        vibrate(24);
+        break;
       case "build":
         audio.play(ev.kind === "repair" ? "build" : "upgrade");
         break;
@@ -423,6 +437,23 @@ function frame(now) {
     S.uiAcc = 0;
     ui.setHud(S.game, S.me);
     ui.renderActions(S.game, S.me);
+  }
+
+  S.musicAcc += dt;
+  if (S.musicAcc >= 0.5) {
+    S.musicAcc = 0;
+    const live = S.game;
+    if (live && S.running) {
+      const me = live.players[S.me];
+      const hpRatio = me ? Math.max(0, me.hp / me.hpMax) : 1;
+      const danger = me && me.breached ? 1 : 1 - Math.min(1, me ? me.door.hp / me.door.maxHp : 1);
+      const waveHeat = Math.min(1, Math.max(0, (live.waveStarted - 1) / 22));
+      audio.setIntensity(
+        Math.min(1, waveHeat * 0.75 + danger * 0.25 + (me && me.breached ? (1 - hpRatio) * 0.4 : 0)),
+      );
+    } else {
+      audio.setIntensity(0);
+    }
   }
 }
 
@@ -715,12 +746,14 @@ ui.on("pause", () => {
   S.paused = true;
   veil.hidden = false;
   saveRun();
+  audio.setPaused(true);
 });
 
 ui.on("resume", () => {
   S.paused = false;
   veil.hidden = true;
   S.lastT = 0;
+  audio.setPaused(false);
 });
 
 ui.on("quit", () => {
@@ -784,6 +817,14 @@ ui.on("toggle-vibrate", () => {
   if (profile.settings.vibrate) vibrate(20);
 });
 
+ui.on("toggle-music", () => {
+  profile.settings.music = !profile.settings.music;
+  persist(profile);
+  audio.setMusicEnabled(profile.settings.music);
+  ui.renderSettings(profile.settings, profile.name);
+  if (profile.settings.music) audio.play("ui");
+});
+
 ui.on("name", (value) => {
   profile.name = value.trim().slice(0, 12);
   persist(profile);
@@ -827,6 +868,9 @@ ui.on("leave-lobby", () => {
 });
 
 ui.on("screen", (name) => {
+  const scene = name === "game" ? "game" : name === "over" ? "over" : name === "lobby" || name === "duo" ? "lobby" : "home";
+  audio.setScene(scene);
+  if (scene !== "game") audio.setPaused(false);
   if (name === "game") requestAnimationFrame(resizeCanvas);
   if (name === "home") {
     ui.renderHome(profile, Boolean(profile.run));
@@ -892,10 +936,13 @@ document.addEventListener("keydown", (e) => {
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     saveRun();
+    audio.setPaused(true);
     if (S.running && S.mode === "solo" && !S.paused) {
       S.paused = true;
       veil.hidden = false;
     }
+  } else if (!S.paused) {
+    audio.setPaused(false);
   }
 });
 window.addEventListener("pagehide", saveRun);
@@ -905,6 +952,8 @@ if (typeof window !== "undefined") {
 }
 
 audio.setEnabled(profile.settings.sound);
+audio.setMusicEnabled(profile.settings.music !== false);
+audio.setScene("home");
 ui.setSound(profile.settings.sound);
 ui.renderHome(profile, Boolean(profile.run));
 ui.renderSettings(profile.settings, profile.name);
