@@ -93,9 +93,9 @@ export const TURRETS = {
 };
 
 export const GHOSTS = {
-  wraith: { name: "游魂", hp: 1, dps: 1, speed: 1, bounty: 1, color: "#cfe0ff" },
-  shade: { name: "疾影", hp: 0.62, dps: 0.8, speed: 1.6, bounty: 1.1, color: "#9fb4e8" },
-  hulk: { name: "铁头", hp: 2.3, dps: 1.35, speed: 0.62, bounty: 1.7, color: "#b9a4c9" },
+  wraith: { name: "裂口", hp: 1, dps: 1, speed: 1, bounty: 1, color: "#c8b7a2" },
+  shade: { name: "长腿", hp: 0.62, dps: 0.8, speed: 1.6, bounty: 1.1, color: "#9fb0c4" },
+  hulk: { name: "缝合", hp: 2.3, dps: 1.35, speed: 0.62, bounty: 1.7, color: "#c39bff" },
 };
 
 export function bedCost(lvl) {

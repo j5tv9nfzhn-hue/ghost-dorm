@@ -618,66 +618,106 @@ function drawRoom(ctx, g, p, room, t, view) {
   }
 }
 
-function drawSleeperArms(ctx, char, cx, cy, t, breached) {
-  const breath = Math.sin(t * 1.4) * 1.6;
-  const shake = breached ? Math.sin(t * 26) * 1.8 : 0;
-  const arms = breached
-    ? [
-        [
-          [-6, 26],
-          [-16, 12],
-          [-22, -2],
-        ],
-        [
-          [4, 28],
-          [16, 14],
-          [22, 0],
-        ],
-      ]
-    : [
-        [
-          [-8, 26],
-          [-22, 34 + breath],
-          [-34, 40 + breath],
-        ],
-        [
-          [2, 30],
-          [10, 40 + breath],
-          [18, 44 + breath],
-        ],
-      ];
+function drawSleeperBody(ctx, char, headX, headY, t, breached) {
+  const breath = Math.sin(t * 1.4) * 1.7;
+  const shaky = breached ? Math.sin(t * 28) * 1.6 : 0;
+  const shoulderY = headY + 26 + breath * 0.5;
 
-  for (const arm of arms) {
-    const pts = arm.map(([x, y]) => [cx + x + shake, cy + y]);
+  // 脖子：从头底连到肩膀，别让头悬空
+  ctx.fillStyle = char.skin;
+  ctx.strokeStyle = "rgba(10,11,18,0.55)";
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(headX - 2, headY + 8);
+  ctx.lineTo(headX - 24, shoulderY - 6);
+  ctx.lineTo(headX - 16, shoulderY + 8);
+  ctx.lineTo(headX + 6, headY + 16);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // 肩膀与上胸：被子以上露出来的部分
+  const grad = ctx.createLinearGradient(headX - 90, 0, headX, 0);
+  grad.addColorStop(0, char.clothDark);
+  grad.addColorStop(0.55, char.cloth);
+  grad.addColorStop(1, char.clothDark);
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.moveTo(headX - 20, headY + 20);
+  ctx.quadraticCurveTo(headX - 46, headY + 8 + breath * 0.4, headX - 82, headY + 26);
+  ctx.quadraticCurveTo(headX - 92, headY + 44, headX - 74, headY + 50);
+  ctx.quadraticCurveTo(headX - 44, headY + 42 + breath * 0.6, headX - 14, headY + 36);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = "rgba(8,9,14,0.8)";
+  ctx.lineWidth = 2.2;
+  ctx.stroke();
+
+  // 被子边缘压住胸口
+  ctx.strokeStyle = "rgba(30,14,16,0.85)";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(headX - 12, headY + 37);
+  ctx.quadraticCurveTo(headX - 44, headY + 44 + breath * 0.6, headX - 76, headY + 51);
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(214,170,120,0.14)";
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(headX - 14, headY + 40);
+  ctx.quadraticCurveTo(headX - 44, headY + 47 + breath * 0.6, headX - 74, headY + 54);
+  ctx.stroke();
+
+  // 近侧手臂：搭在被子上，手放在胸口，不再贴着脑袋
+  const handA = breached
+    ? [headX - 12 + shaky, headY + 10]
+    : [headX - 52, headY + 36 + breath * 0.4];
+  ctx.beginPath();
+  ctx.moveTo(headX - 28, shoulderY + 2);
+  ctx.quadraticCurveTo(headX - 44, shoulderY + 10, handA[0], handA[1]);
+  ctx.strokeStyle = "rgba(8,9,14,0.85)";
+  ctx.lineWidth = 9;
+  ctx.lineCap = "round";
+  ctx.stroke();
+  ctx.strokeStyle = char.cloth;
+  ctx.lineWidth = 6.5;
+  ctx.stroke();
+
+  ctx.fillStyle = char.skin;
+  ctx.strokeStyle = "rgba(20,16,24,0.7)";
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.arc(handA[0], handA[1], 3.8, 0, TAU);
+  ctx.fill();
+  ctx.stroke();
+  for (let i = -1; i <= 1; i += 1) {
     ctx.beginPath();
-    ctx.moveTo(pts[0][0], pts[0][1]);
-    for (let i = 1; i < pts.length; i += 1) ctx.lineTo(pts[i][0], pts[i][1]);
-    ctx.strokeStyle = "rgba(8,9,14,0.88)";
-    ctx.lineWidth = 12;
-    ctx.lineCap = "round";
+    ctx.moveTo(handA[0] + i * 2.4, handA[1] + 2);
+    ctx.lineTo(handA[0] + i * 3, handA[1] + 6);
     ctx.stroke();
-    ctx.strokeStyle = char.cloth;
+  }
+
+  // 远侧手臂：平时藏在被子里，破门后一起抓向枕头
+  if (!breached) {
+    ctx.strokeStyle = "rgba(0,0,0,0.18)";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(headX - 74, headY + 34);
+    ctx.quadraticCurveTo(headX - 88, headY + 42, headX - 84, headY + 48);
+    ctx.stroke();
+  } else {
+    ctx.beginPath();
+    ctx.moveTo(headX - 70, shoulderY);
+    ctx.quadraticCurveTo(headX - 48, headY + 4 - shaky, headX - 34 + shaky, headY + 6);
+    ctx.strokeStyle = "rgba(8,9,14,0.85)";
     ctx.lineWidth = 9;
     ctx.stroke();
-
-    const last = pts[pts.length - 1];
-    ctx.fillStyle = char.clothDark;
-    ctx.beginPath();
-    ctx.arc(last[0], last[1], 4.4, 0, TAU);
-    ctx.fill();
-    ctx.fillStyle = char.skin;
-    ctx.strokeStyle = "rgba(20,16,24,0.75)";
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.arc(last[0], last[1], 3.6, 0, TAU);
-    ctx.fill();
+    ctx.strokeStyle = char.cloth;
+    ctx.lineWidth = 6.5;
     ctx.stroke();
-    for (let i = -1; i <= 1; i += 1) {
-      ctx.beginPath();
-      ctx.moveTo(last[0] + i * 2.2, last[1] + 1);
-      ctx.lineTo(last[0] + i * 2.6, last[1] + 4.4);
-      ctx.stroke();
-    }
+    ctx.fillStyle = char.skin;
+    ctx.beginPath();
+    ctx.arc(headX - 32 + shaky, headY + 6, 3.6, 0, TAU);
+    ctx.fill();
   }
 }
 
@@ -808,7 +848,7 @@ function drawBed(ctx, p, room, t) {
   const headX = pillowX + pillowW / 2 + 2;
   const headY = py + ph / 2 - 2 - (p.breached ? 3 : 0);
   const sleeper = getChar(p.char || DEFAULT_CHAR);
-  if (p.alive) drawSleeperArms(ctx, sleeper, headX, headY, t, p.breached);
+  if (p.alive) drawSleeperBody(ctx, sleeper, headX, headY, t, p.breached);
 
   if (p.breached) {
     const pulse = 0.45 + Math.sin(t * 6.5) * 0.2;
@@ -1128,166 +1168,398 @@ function drawNamePlate(ctx, g, p, room, me) {
 }
 
 function drawGhost(ctx, gh, t, g) {
-  const isHulk = gh.type === "hulk";
-  const isShade = gh.type === "shade";
-  const s = isHulk ? 1.34 : isShade ? 0.84 : 1;
+  const kind = gh.type === "hulk" ? "brute" : gh.type === "shade" ? "stalker" : "ripper";
+  const s = kind === "brute" ? 1.24 : kind === "stalker" ? 1.06 : 0.98;
   const gx = gh.rx ?? gh.x;
   const gy = gh.ry ?? gh.y;
-  const bob = Math.sin(t * 2.5 + gh.bob) * 4;
+  const bob = Math.sin(t * 2.1 + gh.bob) * (kind === "stalker" ? 1.5 : 2.8);
   const y = gy + bob;
-  const w = 64 * s;
-  const h = 92 * s;
+  const h = 96 * s;
+  const w = (kind === "brute" ? 62 : kind === "stalker" ? 42 : 50) * s;
   const stunned = g.t < gh.stunUntil;
   const slowed = g.t < gh.slowUntil;
   const attacking = gh.phase === "attack";
+  const feast = Boolean(gh.feasting);
   const lean = gh.lunge > 0 ? Math.sin((gh.lunge / 0.22) * Math.PI) * 7 : 0;
+  const walk = gh.phase === "walk" ? Math.sin(t * 7 + gh.bob) : 0;
+
+  const skin = kind === "brute" ? "#9a8577" : kind === "stalker" ? "#ded7c9" : "#b6c0b1";
+  const skinDark = kind === "brute" ? "#5d4a40" : kind === "stalker" ? "#8a8274" : "#6f7a73";
+  const cloth = kind === "brute" ? "#2a2024" : kind === "stalker" ? "#121318" : "#20262a";
+  const clothLit = kind === "brute" ? "#4b343a" : kind === "stalker" ? "#2b2e37" : "#3a4145";
+
+  const limb = (pts, width, color, outline = true) => {
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i += 1) {
+      const [x0, y0] = pts[i - 1];
+      const [x1, y1] = pts[i];
+      ctx.quadraticCurveTo((x0 + x1) / 2, (y0 + y1) / 2, x1, y1);
+    }
+    ctx.lineCap = "round";
+    if (outline) {
+      ctx.strokeStyle = "rgba(6,7,10,0.85)";
+      ctx.lineWidth = width + 2.4;
+      ctx.stroke();
+    }
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.stroke();
+  };
+
+  const claw = (x, y0, dir, size, color) => {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = Math.max(1.6, size * 0.18);
+    ctx.lineCap = "round";
+    for (let i = -1; i <= 1; i += 1) {
+      ctx.beginPath();
+      ctx.moveTo(x, y0);
+      ctx.quadraticCurveTo(
+        x + dir * size * 0.55,
+        y0 + size * 0.5 + i * size * 0.18,
+        x + dir * size * 0.9,
+        y0 + size * (0.9 + i * 0.12),
+      );
+      ctx.stroke();
+    }
+  };
 
   ctx.save();
-  ctx.fillStyle = "rgba(0,0,0,0.4)";
+  ctx.fillStyle = "rgba(0,0,0,0.44)";
   ctx.beginPath();
-  ctx.ellipse(gx, gy + 2, w * 0.4, 7 * s, 0, 0, TAU);
+  ctx.ellipse(gx, gy + 2, w * 0.5, 6.5 * s, 0, 0, TAU);
   ctx.fill();
 
   ctx.translate(gx, y + lean * 0.6);
-
-  const aura = ctx.createRadialGradient(0, -h * 0.5, 4, 0, -h * 0.5, w * 1.2);
-  const auraCol = stunned ? "150,220,255" : attacking ? "255,120,130" : slowed ? "140,220,255" : "170,200,255";
-  aura.addColorStop(0, `rgba(${auraCol},0.22)`);
-  aura.addColorStop(1, `rgba(${auraCol},0)`);
-  ctx.fillStyle = aura;
-  ctx.beginPath();
-  ctx.arc(0, -h * 0.5, w * 1.2, 0, TAU);
-  ctx.fill();
+  if (feast) ctx.rotate(0.12);
+  else if (attacking) ctx.rotate(0.05);
 
   const bodyGrad = ctx.createLinearGradient(0, -h, 0, 0);
-  if (isHulk) {
-    bodyGrad.addColorStop(0, "rgba(206,180,224,0.95)");
-    bodyGrad.addColorStop(0.6, "rgba(150,120,180,0.8)");
-    bodyGrad.addColorStop(1, "rgba(90,70,120,0.45)");
-  } else if (isShade) {
-    bodyGrad.addColorStop(0, "rgba(190,215,255,0.9)");
-    bodyGrad.addColorStop(0.7, "rgba(130,160,220,0.62)");
-    bodyGrad.addColorStop(1, "rgba(80,105,170,0.3)");
-  } else {
-    bodyGrad.addColorStop(0, "rgba(232,242,255,0.95)");
-    bodyGrad.addColorStop(0.65, "rgba(176,200,240,0.72)");
-    bodyGrad.addColorStop(1, "rgba(120,150,205,0.32)");
-  }
+  bodyGrad.addColorStop(0, clothLit);
+  bodyGrad.addColorStop(0.6, cloth);
+  bodyGrad.addColorStop(1, "#08090d");
 
-  ctx.beginPath();
-  const halfW = w / 2;
-  const shoulder = -h * 0.34;
-  ctx.moveTo(-halfW, shoulder);
-  ctx.bezierCurveTo(-halfW - 2, -h * 0.82, -halfW * 0.55, -h, 0, -h);
-  ctx.bezierCurveTo(halfW * 0.55, -h, halfW + 2, -h * 0.82, halfW, shoulder);
-  const wave = t * 4 + gh.bob;
-  ctx.lineTo(halfW, -6);
-  const segs = 4;
-  for (let i = 0; i < segs; i++) {
-    const x0 = halfW - (w / segs) * i;
-    const x1 = halfW - (w / segs) * (i + 1);
-    const cxp = (x0 + x1) / 2;
-    const cyp = -2 + Math.sin(wave + i * 1.4) * 6;
-    ctx.quadraticCurveTo(cxp, cyp, x1, -8 + Math.sin(wave + i) * 2);
-  }
-  ctx.closePath();
-  ctx.fillStyle = bodyGrad;
-  ctx.shadowColor = `rgba(${auraCol},0.55)`;
-  ctx.shadowBlur = 24;
-  ctx.fill();
-  ctx.shadowBlur = 0;
+  const hip = -h * (kind === "stalker" ? 0.52 : kind === "brute" ? 0.4 : 0.44);
+  const shoulder = -h * (kind === "stalker" ? 0.7 : kind === "brute" ? 0.72 : 0.7);
+  const headY = -h * 0.86;
+  const headR = w * (kind === "brute" ? 0.3 : kind === "stalker" ? 0.18 : 0.23);
 
-  const feast = Boolean(gh.feasting);
-  const armWave = t * 3.2 + gh.bob;
-  for (const dir of [-1, 1]) {
-    const shoulderX = dir * halfW * 0.86;
-    const shoulderY = -h * 0.36;
-    const handX = dir * (halfW * 0.72 + (feast ? 10 : 4)) + Math.sin(armWave + dir) * (feast ? 3 : 6);
-    const handY = feast ? -h * 0.14 : -h * 0.2 + Math.sin(armWave * 0.8 + dir) * 5;
+  if (kind === "ripper") {
+    limb(
+      [
+        [-w * 0.16, hip],
+        [-w * 0.24, hip + h * 0.2 + walk * 1.5],
+        [-w * 0.2, 0],
+      ],
+      w * 0.11,
+      skinDark,
+    );
+    limb(
+      [
+        [w * 0.16, hip],
+        [w * 0.22, hip + h * 0.2 - walk * 1.5],
+        [w * 0.26, 0],
+      ],
+      w * 0.11,
+      skinDark,
+    );
+
     ctx.beginPath();
-    ctx.moveTo(shoulderX, shoulderY);
-    ctx.quadraticCurveTo(dir * halfW * 1.12, -h * 0.26, handX, handY);
-    ctx.strokeStyle = `rgba(${auraCol},0.24)`;
-    ctx.lineWidth = Math.max(9, w * 0.17);
-    ctx.lineCap = "round";
+    ctx.moveTo(-w * 0.28, hip);
+    ctx.quadraticCurveTo(-w * 0.34, hip - h * 0.16, -w * 0.36, shoulder);
+    ctx.quadraticCurveTo(0, shoulder - h * 0.05, w * 0.36, shoulder);
+    ctx.quadraticCurveTo(w * 0.34, hip - h * 0.16, w * 0.28, hip);
+    ctx.closePath();
+    ctx.fillStyle = bodyGrad;
+    ctx.fill();
+    ctx.strokeStyle = "rgba(6,7,10,0.8)";
+    ctx.lineWidth = 2.2;
     ctx.stroke();
-    ctx.strokeStyle = `rgba(${auraCol},0.5)`;
-    ctx.lineWidth = Math.max(5, w * 0.1);
-    ctx.stroke();
-    ctx.strokeStyle = `rgba(${auraCol},0.85)`;
-    ctx.lineWidth = 2;
-    for (let i = -1; i <= 1; i += 1) {
+
+    ctx.strokeStyle = "rgba(255,255,255,0.07)";
+    ctx.lineWidth = 1.4;
+    for (let i = 0; i < 3; i += 1) {
+      const yy = hip - h * (0.08 + i * 0.06);
       ctx.beginPath();
-      ctx.moveTo(handX, handY);
-      ctx.lineTo(handX + dir * 6 + i * 4, handY + 10 + Math.abs(i) * 2);
+      ctx.moveTo(-w * 0.22, yy);
+      ctx.quadraticCurveTo(0, yy + 3, w * 0.22, yy);
       ctx.stroke();
     }
-  }
 
-  if (feast) {
+    for (const dir of [-1, 1]) {
+      const handY = feast ? -h * 0.16 : shoulder + h * 0.34 + Math.sin(t * 2 + dir) * 3;
+      limb(
+        [
+          [dir * w * 0.3, shoulder + h * 0.03],
+          [dir * w * 0.5, shoulder + h * 0.16],
+          [dir * w * 0.44, handY],
+        ],
+        w * 0.1,
+        skin,
+      );
+      claw(dir * w * 0.44, handY, dir, w * 0.16, "#d9d2c0");
+    }
+
+    limb([[0, shoulder + 2], [0, headY + headR * 0.5]], w * 0.12, skin, false);
+
     ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    const rg = ctx.createRadialGradient(0, -h * 0.2, 4, 0, -h * 0.2, w * 0.9);
-    rg.addColorStop(0, "rgba(255,70,90,0.26)");
-    rg.addColorStop(1, "rgba(255,70,90,0)");
-    ctx.fillStyle = rg;
+    ctx.translate(0, headY);
+    ctx.rotate(-0.16);
+    const headGrad = ctx.createRadialGradient(-headR * 0.3, -headR * 0.2, 2, 0, 0, headR * 1.4);
+    headGrad.addColorStop(0, skin);
+    headGrad.addColorStop(1, skinDark);
+    ctx.fillStyle = headGrad;
     ctx.beginPath();
-    ctx.arc(0, -h * 0.2, w * 0.9, 0, TAU);
+    ctx.ellipse(0, 0, headR * 0.85, headR * 1.15, 0, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(6,7,10,0.85)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.strokeStyle = "#111318";
+    ctx.lineWidth = Math.max(1.4, headR * 0.12);
+    for (let i = 0; i < 7; i += 1) {
+      const a = -0.5 + i * 0.22;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * headR * 0.7, -headR * 0.9 + Math.sin(a) * headR * 0.2);
+      ctx.quadraticCurveTo(
+        Math.cos(a) * headR * 1.2,
+        -headR * 1.5,
+        Math.cos(a) * headR * 1.5 + Math.sin(t * 2 + i) * 2,
+        -headR * 1.9,
+      );
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = "#12070a";
+    ctx.beginPath();
+    ctx.ellipse(0, headR * 0.35, headR * 0.72, headR * 0.34, 0, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = "#e9e2d0";
+    for (let i = -3; i <= 3; i += 1) {
+      const tx = i * headR * 0.17;
+      const th = headR * (0.16 + (i % 2 === 0 ? 0.08 : 0));
+      ctx.beginPath();
+      ctx.moveTo(tx - headR * 0.05, headR * 0.12);
+      ctx.lineTo(tx + headR * 0.05, headR * 0.12);
+      ctx.lineTo(tx, headR * 0.12 + th);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.fillStyle = "#050608";
+    for (const dir of [-1, 1]) {
+      ctx.beginPath();
+      ctx.ellipse(dir * headR * 0.36, -headR * 0.3, headR * 0.12, headR * 0.14, 0, 0, TAU);
+      ctx.fill();
+    }
+    ctx.restore();
+  } else if (kind === "stalker") {
+    limb(
+      [
+        [-w * 0.14, hip],
+        [-w * 0.3, hip + h * 0.2 + walk],
+        [-w * 0.2, 0],
+      ],
+      w * 0.07,
+      skinDark,
+    );
+    limb(
+      [
+        [w * 0.14, hip],
+        [w * 0.28, hip + h * 0.2 - walk],
+        [w * 0.2, 0],
+      ],
+      w * 0.07,
+      skinDark,
+    );
+
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.2, hip);
+    ctx.quadraticCurveTo(-w * 0.24, hip - h * 0.1, -w * 0.18, shoulder);
+    ctx.quadraticCurveTo(0, shoulder - h * 0.03, w * 0.18, shoulder);
+    ctx.quadraticCurveTo(w * 0.24, hip - h * 0.1, w * 0.2, hip);
+    ctx.closePath();
+    ctx.fillStyle = bodyGrad;
+    ctx.fill();
+    ctx.strokeStyle = "rgba(6,7,10,0.85)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    limb([[0, shoulder + 4], [0, headY + headR * 0.7]], w * 0.09, skin, false);
+
+    for (const dir of [-1, 1]) {
+      const handY = feast ? -h * 0.1 : shoulder + h * 0.4 + Math.sin(t * 1.7 + dir) * 4;
+      limb(
+        [
+          [dir * w * 0.16, shoulder + h * 0.02],
+          [dir * w * 0.3, shoulder + h * 0.2],
+          [dir * w * 0.22, handY],
+        ],
+        w * 0.06,
+        skin,
+      );
+      claw(dir * w * 0.22, handY, dir, w * 0.12, "#e6dfd0");
+    }
+
+    ctx.save();
+    ctx.translate(0, headY);
+    ctx.fillStyle = skin;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, headR * 0.9, headR * 1.1, 0, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(6,7,10,0.85)";
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+    ctx.fillStyle = "#e8e2d4";
+    ctx.beginPath();
+    ctx.ellipse(0, -headR * 0.05, headR * 0.72, headR * 0.86, 0, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = "#08080c";
+    for (const dir of [-1, 1]) {
+      ctx.beginPath();
+      ctx.ellipse(dir * headR * 0.3, -headR * 0.16, headR * 0.16, headR * 0.22, 0.1, 0, TAU);
+      ctx.fill();
+    }
+    ctx.strokeStyle = "#08080c";
+    ctx.lineWidth = 1.6;
+    for (let i = 0; i < 3; i += 1) {
+      ctx.beginPath();
+      ctx.moveTo(-headR * 0.3, headR * (0.36 + i * 0.1));
+      ctx.lineTo(headR * 0.3, headR * (0.36 + i * 0.1));
+      ctx.stroke();
+    }
+    ctx.restore();
+  } else {
+    limb(
+      [
+        [-w * 0.22, hip],
+        [-w * 0.3, hip + h * 0.18 + walk * 0.6],
+        [-w * 0.28, 0],
+      ],
+      w * 0.16,
+      skinDark,
+    );
+    limb(
+      [
+        [w * 0.22, hip],
+        [w * 0.3, hip + h * 0.18 - walk * 0.6],
+        [w * 0.28, 0],
+      ],
+      w * 0.16,
+      skinDark,
+    );
+
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.34, hip);
+    ctx.quadraticCurveTo(-w * 0.5, hip - h * 0.18, -w * 0.44, shoulder);
+    ctx.quadraticCurveTo(0, shoulder - h * 0.04, w * 0.44, shoulder);
+    ctx.quadraticCurveTo(w * 0.5, hip - h * 0.18, w * 0.34, hip);
+    ctx.closePath();
+    ctx.fillStyle = bodyGrad;
+    ctx.fill();
+    ctx.strokeStyle = "rgba(6,7,10,0.85)";
+    ctx.lineWidth = 2.4;
+    ctx.stroke();
+
+    ctx.strokeStyle = "#6d5748";
+    ctx.lineWidth = Math.max(1.6, w * 0.035);
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.36, shoulder + h * 0.08);
+    ctx.lineTo(w * 0.36, shoulder + h * 0.12);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    for (const dir of [-1, 1]) {
+      const handY = feast ? -h * 0.12 : shoulder + h * 0.36 + Math.sin(t * 1.5 + dir) * 3;
+      limb(
+        [
+          [dir * w * 0.4, shoulder + h * 0.02],
+          [dir * w * 0.62, shoulder + h * 0.18],
+          [dir * w * 0.5, handY],
+        ],
+        w * 0.16,
+        skin,
+      );
+      ctx.fillStyle = skin;
+      ctx.strokeStyle = "rgba(6,7,10,0.85)";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(dir * w * 0.5, handY, w * 0.1, 0, TAU);
+      ctx.fill();
+      ctx.stroke();
+      claw(dir * w * 0.5, handY + w * 0.08, dir, w * 0.14, "#cfc3ae");
+    }
+
+    ctx.save();
+    ctx.translate(0, headY);
+    ctx.fillStyle = skin;
+    ctx.beginPath();
+    ctx.moveTo(-headR * 0.9, -headR * 0.7);
+    ctx.lineTo(headR * 0.9, -headR * 0.7);
+    ctx.lineTo(headR, headR * 0.9);
+    ctx.quadraticCurveTo(0, headR * 1.2, -headR, headR * 0.9);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "rgba(6,7,10,0.85)";
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+    ctx.strokeStyle = "#6d5748";
+    ctx.lineWidth = Math.max(1.4, headR * 0.1);
+    ctx.setLineDash([2.5, 2.5]);
+    ctx.beginPath();
+    ctx.moveTo(-headR * 0.8, -headR * 0.1);
+    ctx.lineTo(headR * 0.1, headR * 0.35);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = "#f2c66d";
+    ctx.beginPath();
+    ctx.arc(-headR * 0.3, -headR * 0.2, headR * 0.16, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = "#1a1116";
+    ctx.beginPath();
+    ctx.ellipse(headR * 0.45, -headR * 0.18, headR * 0.12, headR * 0.1, 0, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = "#12070a";
+    ctx.beginPath();
+    ctx.ellipse(0, headR * 0.5, headR * 0.55, headR * 0.2, 0, 0, TAU);
     ctx.fill();
     ctx.restore();
   }
 
-  const eyeY = -h * 0.58;
-  const eyeDx = w * 0.17;
-  ctx.fillStyle = stunned ? "#0a3350" : "#06060e";
-  for (const dir of [-1, 1]) {
+  if (attacking || feast) {
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    const rage = ctx.createRadialGradient(0, headY, 2, 0, headY, w * 0.9);
+    rage.addColorStop(0, "rgba(255,64,72,0.24)");
+    rage.addColorStop(1, "rgba(255,64,72,0)");
+    ctx.fillStyle = rage;
     ctx.beginPath();
-    ctx.ellipse(dir * eyeDx, eyeY, w * 0.085, w * 0.115, 0, 0, TAU);
+    ctx.arc(0, headY, w * 0.9, 0, TAU);
     ctx.fill();
-  }
-  if (!stunned) {
-    ctx.fillStyle = "rgba(255,90,110,0.85)";
-    for (const dir of [-1, 1]) {
-      ctx.beginPath();
-      ctx.arc(dir * eyeDx + 1.5, eyeY - 2, w * 0.028, 0, TAU);
-      ctx.fill();
-    }
-  } else {
-    ctx.strokeStyle = "rgba(180,240,255,0.9)";
-    ctx.lineWidth = 2;
-    for (const dir of [-1, 1]) {
-      ctx.beginPath();
-      ctx.arc(dir * eyeDx, eyeY, w * 0.12, 0, TAU);
-      ctx.stroke();
-    }
-  }
-
-  if (isHulk) {
-    ctx.fillStyle = "rgba(120,95,150,0.9)";
-    ctx.beginPath();
-    ctx.moveTo(-halfW * 0.55, -h * 0.9);
-    ctx.lineTo(-halfW * 0.85, -h * 1.12);
-    ctx.lineTo(-halfW * 0.35, -h * 0.99);
-    ctx.closePath();
-    ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(halfW * 0.55, -h * 0.9);
-    ctx.lineTo(halfW * 0.85, -h * 1.12);
-    ctx.lineTo(halfW * 0.35, -h * 0.99);
-    ctx.closePath();
-    ctx.fill();
+    ctx.restore();
   }
 
   if (slowed) {
     ctx.save();
-    ctx.globalAlpha = 0.5;
+    ctx.globalAlpha = 0.55;
     ctx.strokeStyle = "#9fe8ff";
     ctx.lineWidth = 2;
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 3; i += 1) {
       ctx.beginPath();
-      ctx.arc(0, eyeY, w * (0.32 + i * 0.12), 0.2, 1.1);
+      ctx.arc(0, headY, w * (0.34 + i * 0.13), 0.2, 1.1);
       ctx.stroke();
     }
+    ctx.restore();
+  }
+
+  if (stunned) {
+    ctx.save();
+    ctx.strokeStyle = "rgba(180,240,255,0.9)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, headY, w * 0.45, 0, TAU);
+    ctx.stroke();
     ctx.restore();
   }
 
@@ -1296,7 +1568,7 @@ function drawGhost(ctx, gh, t, g) {
     ctx.globalAlpha = Math.min(0.85, gh.hurt * 5);
     ctx.fillStyle = "#ffffff";
     ctx.beginPath();
-    ctx.ellipse(0, -h * 0.5, halfW, h * 0.5, 0, 0, TAU);
+    ctx.ellipse(0, -h * 0.55, w * 0.55, h * 0.42, 0, 0, TAU);
     ctx.fill();
     ctx.globalCompositeOperation = "source-over";
     ctx.globalAlpha = 1;
@@ -1311,9 +1583,9 @@ function drawGhost(ctx, gh, t, g) {
   ctx.fillStyle = "rgba(3,5,12,0.75)";
   rr(ctx, bx, by, barW, 6, 3);
   ctx.fill();
-  const r = Math.max(0, gh.hp / gh.maxHp);
-  ctx.fillStyle = isHulk ? "#c39bff" : isShade ? "#8fd0ff" : "#ff8f9d";
-  rr(ctx, bx, by, Math.max(1.5, barW * r), 6, 3);
+  const ratio = Math.max(0, gh.hp / gh.maxHp);
+  ctx.fillStyle = kind === "brute" ? "#c39bff" : kind === "stalker" ? "#8fd0ff" : "#ff8f9d";
+  rr(ctx, bx, by, Math.max(1.5, barW * ratio), 6, 3);
   ctx.fill();
   ctx.restore();
 }

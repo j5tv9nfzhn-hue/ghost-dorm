@@ -54,7 +54,7 @@ globalThis.window = { devicePixelRatio: 2 };
 const { createRenderer } = await import("../public/src/core/render.js");
 const { createMenuScene } = await import("../public/src/menu.js");
 const { createGame, tick } = await import("../public/src/core/state.js");
-const { getChar } = await import("../public/src/core/characters.js");
+const { CHARACTERS, getChar } = await import("../public/src/core/characters.js");
 const { createFx } = await import("../public/src/core/fx.js");
 
 let failed = 0;
@@ -90,31 +90,49 @@ check("单人战斗（含破门）", () => {
   p.hp = 42;
   p.alive = true;
   game.status = "playing";
-  game.ghosts.push({
-    id: 999,
-    type: "hulk",
-    pi: 0,
-    x: 500,
-    y: 520,
-    rx: 500,
-    ry: 520,
-    hp: 80,
-    maxHp: 120,
-    dps: 8,
-    speed: 40,
-    phase: "feast",
-    feasting: true,
-    path: [],
-    atkCd: 0.4,
-    stunUntil: -1,
-    slowUntil: -1,
-    hurt: 0,
-    lunge: 0,
-    bob: 1,
-    lastHitBy: -1,
-  });
+  for (const [type, offset] of [
+    ["wraith", 0],
+    ["shade", 60],
+    ["hulk", 120],
+  ]) {
+    game.ghosts.push({
+      id: 900 + offset,
+      type,
+      pi: 0,
+      x: 460 + offset,
+      y: 520,
+      rx: 460 + offset,
+      ry: 520,
+      hp: 80,
+      maxHp: 120,
+      dps: 8,
+      speed: 40,
+      phase: "feast",
+      feasting: true,
+      path: [],
+      atkCd: 0.4,
+      stunUntil: -1,
+      slowUntil: -1,
+      hurt: 0,
+      lunge: 0,
+      bob: 1,
+      lastHitBy: -1,
+    });
+  }
   renderer.draw(game, fx, { me: 0 });
 });
+
+const portraits = makeCanvas();
+const portraitRenderer = createRenderer(portraits);
+portraitRenderer.resize(880, 720, 2);
+for (const c of CHARACTERS) {
+  check(`角色 ${c.id}`, () => {
+    const one = createGame({ mode: "solo", names: [c.name], chars: [c.id], seed: 5 });
+    one.players[0].breached = true;
+    one.players[0].hp = 30;
+    portraitRenderer.draw(one, fx, { me: 0 });
+  });
+}
 
 const duo = createGame({ mode: "duo", names: ["甲", "乙"], chars: ["matron", "reddress"], seed: 77 });
 for (let i = 0; i < 30 * 12; i += 1) tick(duo, 1 / 30);

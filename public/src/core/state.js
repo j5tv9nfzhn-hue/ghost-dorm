@@ -57,7 +57,7 @@ function newPlayer(idx, name, charId) {
     char,
     mods,
     name: name || `宿舍${idx + 1}`,
-    coins: BAL.startCoins,
+    coins: Math.round(BAL.startCoins * mods.start),
     bed: { lvl: 1 },
     door: { lvl: 1, hp, maxHp: hp },
     turrets: [null, null, null],

@@ -17,7 +17,7 @@ import { createUI } from "./ui.js";
 import { createNet } from "./net.js";
 import { createCloud } from "./cloud.js";
 import { createMenuScene } from "./menu.js";
-import { DEFAULT_CHAR, getChar } from "./core/characters.js";
+import { DEFAULT_CHAR, charMods, getChar } from "./core/characters.js";
 import {
   applyResult,
   cloudPayload,
@@ -796,6 +796,15 @@ ui.on("leave", () => {
 
 ui.on("char", (id) => {
   profile.char = id;
+  const mods = charMods(id);
+  if (S.game && S.mode === "solo" && S.game.players[0]) {
+    S.game.players[0].char = id;
+    S.game.players[0].mods = mods;
+  }
+  if (profile.run && profile.run.players && profile.run.players[0]) {
+    profile.run.players[0].char = id;
+    profile.run.players[0].mods = mods;
+  }
   persist(profile);
   ui.renderHome(profile, Boolean(profile.run));
   audio.play("ui");

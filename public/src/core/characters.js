@@ -75,6 +75,30 @@ export const CHARACTERS = [
     style: "tophat",
     bonus: { kind: "flash", value: 0.2, label: "闪光冷却 -20%" },
   },
+  {
+    id: "nurse",
+    name: "护士",
+    desc: "值完夜班，白大褂还没脱",
+    skin: "#e8d6c8",
+    hair: "#2a2026",
+    cloth: "#dfe6e8",
+    clothDark: "#b7c4c8",
+    accent: "#ff7f8f",
+    style: "nurse",
+    bonus: { kind: "repair", value: 0.12, label: "修补多回 12%" },
+  },
+  {
+    id: "guard",
+    name: "保安",
+    desc: "手电没电了，人还站着",
+    skin: "#cf9f7e",
+    hair: "#18181d",
+    cloth: "#2c3441",
+    clothDark: "#1a202a",
+    accent: "#ffd166",
+    style: "guard",
+    bonus: { kind: "start", value: 0.2, label: "开局金币 +20%" },
+  },
 ];
 
 export const DEFAULT_CHAR = "hoodie";
@@ -85,7 +109,7 @@ export function getChar(id) {
 
 export function charMods(id) {
   const bonus = getChar(id).bonus;
-  const mods = { income: 1, door: 1, turret: 1, repair: 1, bounty: 1, flash: 1 };
+  const mods = { income: 1, door: 1, turret: 1, repair: 1, bounty: 1, flash: 1, start: 1 };
   if (!bonus) return mods;
   if (bonus.kind === "flash") mods.flash = 1 - bonus.value;
   else mods[bonus.kind] = 1 + bonus.value;
@@ -190,6 +214,26 @@ function bodyPoints(style) {
         [12, -12],
         [17, -38],
         [16, -62],
+      ];
+    case "nurse":
+      return [
+        [-14, -60],
+        [-18, -48],
+        [-12, -42],
+        [-30, -12],
+        [30, -12],
+        [12, -42],
+        [18, -48],
+        [14, -60],
+      ];
+    case "guard":
+      return [
+        [-19, -62],
+        [-22, -44],
+        [-20, -18],
+        [20, -18],
+        [22, -44],
+        [19, -62],
       ];
     default:
       return [
@@ -321,6 +365,40 @@ function drawBody(ctx, char, rand, s, h) {
     ctx.lineTo(0, -56 * s);
     ctx.closePath();
     ctx.fill();
+  } else if (style === "nurse") {
+    ctx.strokeStyle = "rgba(60,80,86,0.55)";
+    ctx.lineWidth = 1.6 * s;
+    ctx.beginPath();
+    ctx.moveTo(0, -58 * s);
+    ctx.lineTo(0, -18 * s);
+    ctx.stroke();
+    ctx.fillStyle = "#c0394a";
+    ctx.fillRect(-2 * s, -50 * s, 4 * s, 12 * s);
+    ctx.fillRect(-6 * s, -46 * s, 12 * s, 4 * s);
+    ctx.strokeStyle = "rgba(120,140,146,0.7)";
+    ctx.beginPath();
+    ctx.moveTo(-14 * s, -30 * s);
+    ctx.lineTo(14 * s, -30 * s);
+    ctx.stroke();
+  } else if (style === "guard") {
+    ctx.strokeStyle = "rgba(200,210,225,0.35)";
+    ctx.lineWidth = 1.4 * s;
+    ctx.beginPath();
+    ctx.moveTo(0, -60 * s);
+    ctx.lineTo(0, -20 * s);
+    ctx.stroke();
+    ctx.fillStyle = "#ffd166";
+    ctx.beginPath();
+    ctx.arc(-8 * s, -46 * s, 2.6 * s, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(10,12,18,0.82)";
+    ctx.lineWidth = 3 * s;
+    ctx.beginPath();
+    ctx.moveTo(-18 * s, -24 * s);
+    ctx.lineTo(18 * s, -24 * s);
+    ctx.stroke();
+    ctx.fillStyle = "rgba(230,220,190,0.85)";
+    ctx.fillRect(-3 * s, -27 * s, 6 * s, 6 * s);
   }
 
   void h;
@@ -478,6 +556,59 @@ function drawHead(ctx, char, rand, s, hy, r) {
     poly(ctx, [[-r * 0.72, hy - r * 0.9], [r * 0.72, hy - r * 0.9], [r * 0.62, hy - r * 2.1], [-r * 0.62, hy - r * 2.1]], "#1a1822", INK, 2 * s, rand, 0.8);
     ctx.fillStyle = "rgba(170,120,80,0.6)";
     ctx.fillRect(-r * 0.68, hy - r * 1.12, r * 1.36, r * 0.18);
+  } else if (style === "nurse") {
+    ctx.fillStyle = char.hair;
+    ctx.beginPath();
+    ctx.arc(0, hy - r * 0.05, r * 1.03, Math.PI, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(0, hy - r * 1.2, r * 0.32, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.4 * s;
+    ctx.stroke();
+    poly(
+      ctx,
+      [
+        [-r * 0.92, hy - r * 0.84],
+        [r * 0.92, hy - r * 0.84],
+        [r * 0.78, hy - r * 1.18],
+        [-r * 0.78, hy - r * 1.18],
+      ],
+      "#f2f5f6",
+      "rgba(10,12,18,0.7)",
+      1.6 * s,
+      rand,
+      0.5,
+    );
+    ctx.fillStyle = "#c0394a";
+    ctx.fillRect(-r * 0.05, hy - r * 1.12, r * 0.1, r * 0.22);
+    ctx.fillRect(-r * 0.13, hy - r * 1.06, r * 0.26, r * 0.09);
+  } else if (style === "guard") {
+    ctx.fillStyle = char.hair;
+    ctx.beginPath();
+    ctx.arc(0, hy - r * 0.12, r * 1.01, Math.PI * 0.95, Math.PI * 2.05);
+    ctx.fill();
+    poly(
+      ctx,
+      [
+        [-r * 1.02, hy - r * 0.78],
+        [r * 1.02, hy - r * 0.78],
+        [r * 0.84, hy - r * 1.16],
+        [-r * 0.84, hy - r * 1.16],
+      ],
+      "#1d232c",
+      INK,
+      2 * s,
+      rand,
+      0.6,
+    );
+    ctx.fillStyle = "#0f1318";
+    ctx.fillRect(-r * 1.08, hy - r * 0.82, r * 0.52, r * 0.11);
+    ctx.fillStyle = "#ffd166";
+    ctx.beginPath();
+    ctx.arc(0, hy - r * 0.96, r * 0.1, 0, Math.PI * 2);
+    ctx.fill();
   }
 }
 
@@ -713,6 +844,24 @@ export function drawCharHead(ctx, char, x, y, r, opts = {}) {
     ctx.lineTo(-r * 0.2, r * 0.6);
     ctx.quadraticCurveTo(-r * 0.9, r * 0.2, -r * 0.7, -r * 0.5);
     ctx.closePath();
+    ctx.fill();
+  } else if (char.style === "nurse") {
+    ctx.fillStyle = "#f2f5f6";
+    ctx.beginPath();
+    ctx.ellipse(-r * 0.1, -r * 0.92, r * 0.92, r * 0.3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#c0394a";
+    ctx.fillRect(-r * 0.06, -r * 1.06, r * 0.12, r * 0.22);
+    ctx.fillRect(-r * 0.16, -r * 1.0, r * 0.32, r * 0.08);
+  } else if (char.style === "guard") {
+    ctx.fillStyle = "#1d232c";
+    ctx.beginPath();
+    ctx.ellipse(-r * 0.15, -r * 0.9, r * 0.98, r * 0.32, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillRect(-r * 1.15, -r * 0.94, r * 0.55, r * 0.1);
+    ctx.fillStyle = "#ffd166";
+    ctx.beginPath();
+    ctx.arc(-r * 0.2, -r * 0.98, r * 0.1, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.restore();
