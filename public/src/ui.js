@@ -1,5 +1,7 @@
 import {
   BAL,
+  GHOSTS,
+  GHOST_SKILLS,
   TURRETS,
   bedCost,
   bedIncome,
@@ -9,6 +11,48 @@ import {
   turretUpCost,
 } from "./core/constants.js";
 import { CHARACTERS, DEFAULT_CHAR, drawPortrait } from "./core/characters.js";
+import { drawGhostPortrait } from "./core/render.js";
+
+const BEASTS = [
+  {
+    type: "wraith",
+    lore: "门板上先出现三道白痕，然后才是它。它不喜欢等，爪子总比身体先到。",
+    tip: "血薄，先集火。别让它的爪子连续落到门上。",
+  },
+  {
+    type: "shade",
+    lore: "走廊尽头的灯灭一次，它就近两步。腿太长，跑得比谁都急，影子先贴在墙上。",
+    tip: "优先冰霜减速，机枪跟着打；它一贴门就用闪光定住。",
+  },
+  {
+    type: "hulk",
+    lore: "几具没埋好的身体被粗线缝在一起，走一步，线就松一分。拳头落下时，门框会跟着响。",
+    tip: "闪光定得住它。趁定身集火，别让它一拳一拳把门磨开。",
+  },
+  {
+    type: "sadako",
+    lore: "先是水声，再是头发。她走过的地方会留下水洼，湿发拖在地上，像还在找什么。",
+    tip: "闪光和冰霜都打折扣。别只靠控制，拿伤害硬压。",
+  },
+  {
+    type: "bixian",
+    lore: "没有脚，飘在走廊半空。袖口里伸出一支笔，纸上先落红字，人才到。",
+    tip: "冰霜减速减半，用机枪和电击直接压血，别指望减速拖住她。",
+  },
+  {
+    type: "bride",
+    lore: "红盖头盖到肩，凤冠压得很低。残血时她会发狂，盖头下的红光会烧穿布面。",
+    tip: "留好闪光和爆发，在她发狂前杀掉；发狂之后先保门。",
+  },
+];
+
+function maskQQ(qq) {
+  const text = String(qq || "");
+  if (!text) return "";
+  if (text.length <= 6) return `${text.slice(0, 1)}***${text.slice(-1)}`;
+  if (text.length <= 9) return `${text.slice(0, 2)}****${text.slice(-1)}`;
+  return `${text.slice(0, 3)}****${text.slice(-2)}`;
+}
 
 const ICONS = {
   bed: '<path d="M3 18v-5h18v5M3 13V8m4 5V9.5h12V13"/><path d="M3 18v2M21 18v2M7 9.5V8"/>',
@@ -99,15 +143,16 @@ function cardModel(g, meIdx) {
   }
 
   const missing = p.door.maxHp - p.door.hp;
+  const repairMod = p.mods?.repair || 1;
   list.push({
     id: "repair",
     icon: "repair",
     name: "修补",
-    sub: missing <= 1 ? "门是好的" : `+${Math.round(p.door.maxHp * BAL.repair.healRatio)}血`,
+    sub: missing <= 1 ? "门是好的" : `+${Math.round(p.door.maxHp * BAL.repair.healRatio * repairMod)}血`,
     cost: missing <= 1 ? null : repairCost(p),
     locked: missing > 1 && p.coins < repairCost(p),
     full: missing <= 1,
-    tip: "花金币把门补回 30%",
+    tip: `花金币把门补回 ${Math.round(BAL.repair.healRatio * repairMod * 100)}%`,
   });
 
   const flashCd = Math.max(0, p.flashCd - now);
@@ -147,17 +192,27 @@ export function createUI() {
     over: document.getElementById("screen-over"),
     save: document.getElementById("screen-save"),
     settings: document.getElementById("screen-settings"),
+    bestiary: document.getElementById("screen-bestiary"),
+    account: document.getElementById("screen-account"),
   };
 
   const actionsEl = document.getElementById("actions");
   const toastEl = document.getElementById("toast");
   const sheetEl = document.getElementById("sheet");
   const sheetCard = document.getElementById("sheet-card");
+  const qteEl = document.getElementById("qte");
+  const qteCard = document.getElementById("qte-card");
 
   let current = "home";
   let cards = [];
   let toastTimer = 0;
   let sheetOpen = false;
+  let authMode = "login";
+  let authAccount = null;
+  let bestiaryRaf = 0;
+  let bestiaryLast = 0;
+  let beastOpen = "";
+  const beastCanvases = [];
 
   function on(event, fn) {
     if (!listeners.has(event)) listeners.set(event, new Set());
@@ -187,6 +242,13 @@ export function createUI() {
     if (!found) return;
     current = name;
     if (name !== "game") closeSheet();
+    if (name !== "game") hideQte();
+    if (name === "bestiary") {
+      renderBestiary();
+      startBestiary();
+    } else {
+      stopBestiary();
+    }
     emit("screen", name);
   }
 
@@ -228,6 +290,40 @@ export function createUI() {
       actionsEl.append(btn);
       cards.push({ btn, icon, name, sub, cost, cool });
     }
+  }
+
+  function hideQte() {
+    if (qteEl) qteEl.hidden = true;
+    document.getElementById("panel")?.classList.remove("qte-busy");
+  }
+
+  function renderQte(p, g) {
+    if (!qteEl) return;
+    const q = p.qte;
+    if (!q) {
+      hideQte();
+      return;
+    }
+    qteEl.hidden = false;
+    if (qteCard) qteCard.style.setProperty("--qte", q.color || "#ff9aa4");
+    const skill = GHOST_SKILLS[q.type] || {};
+    const def = GHOSTS[q.type] || GHOSTS.wraith;
+    const kicker = document.getElementById("qte-kicker");
+    if (kicker) kicker.textContent = `${def.name} · ${skill.name || "鬼技能"}`;
+    const timer = document.getElementById("qte-timer");
+    if (timer) timer.textContent = `${Math.max(0, q.until - g.t).toFixed(1)}s`;
+    const title = document.getElementById("qte-title");
+    if (title) title.textContent = q.title || "鬼技能";
+    const desc = document.getElementById("qte-desc");
+    if (desc) desc.textContent = q.desc || "快速点击挣脱";
+    const verb = document.getElementById("qte-verb");
+    if (verb) verb.textContent = `${q.verb || "快速点击"}！`;
+    const progress = Math.max(0, Math.min(q.needed, q.progress || 0));
+    const fill = document.getElementById("qte-fill");
+    if (fill) fill.style.width = `${Math.round((progress / Math.max(1, q.needed)) * 100)}%`;
+    const count = document.getElementById("qte-count");
+    if (count) count.textContent = `${progress} / ${q.needed}`;
+    document.getElementById("panel")?.classList.add("qte-busy");
   }
 
   function renderActions(g, meIdx) {
@@ -290,6 +386,8 @@ export function createUI() {
         hpEl.hidden = true;
       }
     }
+
+    renderQte(p, g);
 
     const rival = document.getElementById("chip-rival");
     if (g.mode === "duo" && g.players[1 - meIdx]) {
@@ -401,6 +499,8 @@ export function createUI() {
     const netHint = profile.cloudCode ? "房号联机 · 云存档已开启" : "房号联机 · 需要联网";
     const hintEl = document.getElementById("net-hint");
     if (hintEl) hintEl.textContent = netHint;
+    const accountSub = document.getElementById("home-account-sub");
+    if (accountSub) accountSub.textContent = profile.account?.qq ? `QQ ${maskQQ(profile.account.qq)}` : "登录 / 注册";
   }
 
   function renderSave(profile, cloud, statusText) {
@@ -415,9 +515,257 @@ export function createUI() {
   function renderSettings(settings, name) {
     document.getElementById("switch-sound").setAttribute("aria-checked", String(Boolean(settings.sound)));
     document.getElementById("switch-music").setAttribute("aria-checked", String(settings.music !== false));
+    const mildSwitch = document.getElementById("switch-mild");
+    if (mildSwitch) mildSwitch.setAttribute("aria-checked", String(settings.mild !== false));
     document.getElementById("switch-vibrate").setAttribute("aria-checked", String(Boolean(settings.vibrate)));
     const input = document.getElementById("name-input");
     if (document.activeElement !== input) input.value = name || "";
+  }
+
+  /* ---------- 鬼怪库 ---------- */
+
+  function buildBeastGrid() {
+    const grid = document.getElementById("beast-grid");
+    if (!grid || grid.dataset.built) return;
+    grid.dataset.built = "1";
+    for (const meta of BEASTS) {
+      const def = GHOSTS[meta.type] || GHOSTS.wraith;
+      const card = el("button", "beast-card");
+      card.type = "button";
+      card.dataset.beast = meta.type;
+      const canvas = el("canvas", "beast-thumb");
+      canvas.setAttribute("aria-hidden", "true");
+      const body = el("span", "beast-card-body");
+      const skill = GHOST_SKILLS[meta.type];
+      body.append(
+        el("b", "", def.name),
+        el("span", "beast-card-trait", def.trait),
+        el("span", "beast-card-skill", skill ? `技能 · ${skill.name}` : ""),
+        el("span", "beast-card-from", `第 ${def.from} 波起`),
+      );
+      card.append(canvas, body);
+      card.addEventListener("click", () => openBeast(meta.type));
+      grid.append(card);
+      beastCanvases.push({ type: meta.type, canvas });
+    }
+  }
+
+  function beastStats(type) {
+    const def = GHOSTS[type] || GHOSTS.wraith;
+    const rows = [
+      ["血量", def.hp, 2.3],
+      ["伤害", def.dps, 1.35],
+      ["速度", def.speed, 1.6],
+      ["赏金", def.bounty, 2.1],
+    ];
+    const html = rows.map(([label, value, max]) => {
+      const pct = Math.max(6, Math.min(100, Math.round((value / max) * 100)));
+      return `<div class="beast-stat"><span>${label}</span><div class="beast-bar"><i style="width:${pct}%"></i></div><b>×${value.toFixed(2)}</b></div>`;
+    });
+    const tags = [];
+    if (def.stunResist) tags.push(`闪光时间 -${Math.round(def.stunResist * 100)}%`);
+    if (def.slowResist) tags.push(`冰霜减速 -${Math.round(def.slowResist * 100)}%`);
+    if (def.enrage) tags.push("残血发狂");
+    return `${html.join("")}${tags.length ? `<p class="beast-tags">${tags.join(" · ")}</p>` : ""}`;
+  }
+
+  function openBeast(type) {
+    const def = GHOSTS[type] || GHOSTS.wraith;
+    const meta = BEASTS.find((item) => item.type === type) || BEASTS[0];
+    beastOpen = type;
+    const grid = document.getElementById("beast-grid");
+    const detail = document.getElementById("beast-detail");
+    if (!grid || !detail) return;
+    grid.hidden = true;
+    detail.hidden = false;
+    const rarity = def.weight >= 0.8 ? "常见" : def.weight >= 0.45 ? "少见" : "稀有";
+    document.getElementById("beast-kicker").textContent = `第 ${def.from} 波起 · ${rarity}`;
+    document.getElementById("beast-name").textContent = def.name;
+    document.getElementById("beast-trait").textContent = def.trait;
+    document.getElementById("beast-lore").textContent = meta.lore;
+    document.getElementById("beast-stats").innerHTML = beastStats(type);
+    const skill = GHOST_SKILLS[type];
+    const skillBox = document.getElementById("beast-skill");
+    if (skill && skillBox) {
+      skillBox.style.setProperty("--skill", skill.color);
+      document.getElementById("beast-skill-name").textContent = `${skill.name} · ${skill.title}`;
+      document.getElementById("beast-skill-desc").textContent = skill.desc;
+      document.getElementById("beast-skill-meta").textContent = `限时 ${skill.duration} 秒 · 连点 ${skill.needed} 次挣脱 · 冷却 ${skill.cooldown} 秒`;
+    }
+    document.getElementById("beast-tip").textContent = meta.tip;
+    drawBestiary(performance.now() / 1000);
+  }
+
+  function closeBeast() {
+    beastOpen = "";
+    const grid = document.getElementById("beast-grid");
+    const detail = document.getElementById("beast-detail");
+    if (grid) grid.hidden = false;
+    if (detail) detail.hidden = true;
+    drawBestiary(performance.now() / 1000);
+  }
+
+  function drawBestiary(time) {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (beastOpen) {
+      const canvas = document.getElementById("beast-canvas");
+      if (canvas && canvas.clientWidth > 0) {
+        drawGhostPortrait(canvas, beastOpen, time, {
+          w: canvas.clientWidth,
+          h: canvas.clientHeight || 300,
+          dpr,
+          zoom: 1.08,
+        });
+      }
+      return;
+    }
+    const grid = document.getElementById("beast-grid");
+    if (!grid || grid.hidden) return;
+    for (const item of beastCanvases) {
+      if (!item.canvas.isConnected || item.canvas.clientWidth < 1) continue;
+      drawGhostPortrait(item.canvas, item.type, time, {
+        w: item.canvas.clientWidth,
+        h: item.canvas.clientHeight || 138,
+        dpr,
+      });
+    }
+  }
+
+  function startBestiary() {
+    if (bestiaryRaf) return;
+    function tick(now) {
+      if (current !== "bestiary") {
+        bestiaryRaf = 0;
+        return;
+      }
+      if (now - bestiaryLast > 34) {
+        bestiaryLast = now;
+        drawBestiary(now / 1000);
+      }
+      bestiaryRaf = requestAnimationFrame(tick);
+    }
+    bestiaryRaf = requestAnimationFrame(tick);
+  }
+
+  function stopBestiary() {
+    if (bestiaryRaf) cancelAnimationFrame(bestiaryRaf);
+    bestiaryRaf = 0;
+  }
+
+  function renderBestiary() {
+    buildBeastGrid();
+    const grid = document.getElementById("beast-grid");
+    const detail = document.getElementById("beast-detail");
+    if (beastOpen) {
+      if (grid) grid.hidden = true;
+      if (detail) detail.hidden = false;
+    } else {
+      if (grid) grid.hidden = false;
+      if (detail) detail.hidden = true;
+    }
+    drawBestiary(performance.now() / 1000);
+  }
+
+  /* ---------- 账号 ---------- */
+
+  function setAuthMode(mode) {
+    authMode = mode === "register" ? "register" : "login";
+    const qteBtn = document.getElementById("qte-tap");
+  if (qteBtn) {
+    qteBtn.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      if (!qteEl || qteEl.hidden) return;
+      emit("struggle");
+      qteBtn.classList.remove("tap");
+      void qteBtn.offsetWidth;
+      qteBtn.classList.add("tap");
+    });
+    qteBtn.addEventListener("click", (e) => {
+      if (e.detail !== 0 || !qteEl || qteEl.hidden) return;
+      emit("struggle");
+    });
+  }
+  document.querySelectorAll("[data-auth-tab]").forEach((node) => {
+      const on = node.dataset.authTab === authMode;
+      node.classList.toggle("active", on);
+      node.setAttribute("aria-selected", String(on));
+    });
+    const confirm = document.getElementById("auth-confirm-row");
+    if (confirm) confirm.hidden = authMode !== "register";
+    const pass = document.getElementById("auth-password");
+    if (pass) pass.setAttribute("autocomplete", authMode === "register" ? "new-password" : "current-password");
+    const text = document.getElementById("auth-submit-text");
+    if (text) text.textContent = authMode === "register" ? "注册并登录" : "登录";
+    const sub = document.getElementById("auth-submit-sub");
+    if (sub) sub.textContent = authMode === "register" ? "注册后自动登录并绑定存档码" : "登录后带出账号的存档码";
+    authError("");
+  }
+
+  function authError(message) {
+    const box = document.getElementById("auth-error");
+    if (!box) return;
+    box.textContent = message || "";
+    box.hidden = !message;
+  }
+
+  function authBusy(busy) {
+    const btn = document.getElementById("auth-submit");
+    if (!btn) return;
+    btn.disabled = Boolean(busy);
+    btn.classList.toggle("busy", Boolean(busy));
+    const text = document.getElementById("auth-submit-text");
+    if (text) text.textContent = busy ? "等一下…" : authMode === "register" ? "注册并登录" : "登录";
+  }
+
+  function renderAuth(account, note) {
+    authAccount = account || null;
+    const pass = document.getElementById("auth-password");
+    const confirm = document.getElementById("auth-confirm");
+    if (pass) pass.value = "";
+    if (confirm) confirm.value = "";
+    const guest = document.getElementById("auth-guest");
+    const user = document.getElementById("auth-user");
+    if (guest) guest.hidden = Boolean(authAccount);
+    if (user) user.hidden = !authAccount;
+    if (note) {
+      const noteEl = document.getElementById("auth-note");
+      if (noteEl) noteEl.textContent = note;
+    }
+    if (authAccount) {
+      const qq = document.getElementById("auth-user-qq");
+      if (qq) qq.textContent = `QQ ${authAccount.qq}`;
+      const since = document.getElementById("auth-user-since");
+      if (since) {
+        const when = authAccount.createdAt ? new Date(authAccount.createdAt) : null;
+        since.textContent = when && !Number.isNaN(when.getTime())
+          ? `注册于 ${when.getFullYear()}-${String(when.getMonth() + 1).padStart(2, "0")}-${String(when.getDate()).padStart(2, "0")}`
+          : "已登录";
+      }
+      const code = document.getElementById("auth-user-code");
+      if (code) code.textContent = authAccount.cloudCode || "未绑定";
+    }
+    authError("");
+  }
+
+  function submitAuth() {
+    if (document.getElementById("auth-submit")?.disabled) return;
+    const qq = document.getElementById("auth-qq")?.value.trim() || "";
+    const password = document.getElementById("auth-password")?.value || "";
+    const confirm = document.getElementById("auth-confirm")?.value || "";
+    if (!/^[1-9]\d{4,11}$/.test(qq)) {
+      authError("QQ 号要填 5–12 位数字");
+      return;
+    }
+    if (password.length < 6) {
+      authError("密码至少 6 位");
+      return;
+    }
+    if (authMode === "register" && password !== confirm) {
+      authError("两次密码不一样");
+      return;
+    }
+    authError("");
+    emit("auth-submit", { mode: authMode, qq, password });
   }
 
   function setLobby({ code, isHost, hostName, guestName, status, canStart }) {
@@ -483,6 +831,7 @@ export function createUI() {
 
   function disposeGame() {
     closeSheet();
+    hideQte();
   }
 
   buildCards();
@@ -510,6 +859,15 @@ export function createUI() {
     });
   });
 
+  document.querySelectorAll("[data-auth-tab]").forEach((node) => {
+    node.addEventListener("click", () => setAuthMode(node.dataset.authTab));
+  });
+  document.getElementById("auth-form")?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    submitAuth();
+  });
+  document.getElementById("btn-auth-logout")?.addEventListener("click", () => emit("auth-logout"));
+  document.getElementById("beast-close")?.addEventListener("click", () => closeBeast());
   document.getElementById("btn-host").addEventListener("click", () => emit("host"));
   document.getElementById("btn-join").addEventListener("click", () => {
     const code = document.getElementById("join-code").value.trim().toUpperCase();
@@ -549,6 +907,7 @@ export function createUI() {
   document.getElementById("switch-sound").addEventListener("click", () => emit("toggle-sound"));
   document.getElementById("switch-vibrate").addEventListener("click", () => emit("toggle-vibrate"));
   document.getElementById("switch-music").addEventListener("click", () => emit("toggle-music"));
+  document.getElementById("switch-mild")?.addEventListener("click", () => emit("toggle-mild"));
   document.getElementById("name-input").addEventListener("input", (e) => {
     emit("name", e.target.value);
   });
@@ -573,6 +932,10 @@ export function createUI() {
     renderHome,
     renderSave,
     renderSettings,
+    renderBestiary,
+    renderAuth,
+    authError,
+    authBusy,
     setLobby,
     showResult,
     setSound,

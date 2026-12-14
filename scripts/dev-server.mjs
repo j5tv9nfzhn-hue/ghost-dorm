@@ -63,6 +63,7 @@ const server = createServer(async (req, res) => {
       supabaseUrl: devVars.SUPABASE_URL || process.env.SUPABASE_URL || "",
       supabaseAnonKey: devVars.SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY || "",
       net: "static-dev",
+      auth: false,
       build: "dev",
       version,
     });
@@ -70,6 +71,10 @@ const server = createServer(async (req, res) => {
   }
   if (pathname.startsWith("/api/room/")) {
     json(res, { error: "net-disabled" }, 501);
+    return;
+  }
+  if (pathname.startsWith("/api/auth/")) {
+    json(res, { error: "auth-disabled", message: "账号服务需要 npm run dev 或部署 Worker" }, 501);
     return;
   }
   if (pathname.startsWith("/api/")) {

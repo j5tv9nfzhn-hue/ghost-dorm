@@ -9,13 +9,14 @@ import {
   serializeRun,
   tick,
 } from "./core/state.js";
-import { TURRETS } from "./core/constants.js";
+import { GHOSTS, TURRETS } from "./core/constants.js";
 import { createRenderer } from "./core/render.js";
 import { createFx, fxFromEvents, fxUpdate } from "./core/fx.js";
 import { createAudio } from "./core/audio.js";
 import { createUI } from "./ui.js";
 import { createNet } from "./net.js";
 import { createCloud } from "./cloud.js";
+import { createAuth, authErrorMessage } from "./auth.js";
 import { createMenuScene } from "./menu.js";
 import { DEFAULT_CHAR, charMods, getChar } from "./core/characters.js";
 import {
@@ -49,12 +50,14 @@ const S = {
   uiAcc: 0,
   saveAcc: 0,
   musicAcc: 0,
+  seenGhosts: new Set(),
 };
 
 const profile = loadProfile();
 const ui = createUI();
 const audio = createAudio();
 const net = createNet();
+const auth = createAuth();
 const fx = createFx();
 let cloud = createCloud({});
 
@@ -79,7 +82,7 @@ const REASONS = {
   error: "服务器没响应，稍后再试",
 };
 
-const serverInfo = { announcement: "", maintenance: false, build: "", version: "" };
+const serverInfo = { announcement: "", maintenance: false, build: "", version: "", auth: false, net: "" };
 
 function applyServerInfo() {
   const bar = document.getElementById("home-announce");
@@ -158,6 +161,7 @@ function begin({ game, me, host, mode, role }) {
   S.saveAcc = 0;
   S.musicAcc = 0;
   S.duoFinished = false;
+  S.seenGhosts = new Set();
   fx.banner = null;
   ui.show("game");
   ui.renderActions(game, me);
@@ -290,6 +294,69 @@ async function pullCloud(code, manual) {
   }
 }
 
+function authNote() {
+  if (!serverInfo.auth) {
+    return "账号服务没开：静态预览不能登录。改用 npm run dev，或部署 Worker 后再试。";
+  }
+  return "账号只在本站使用，不接腾讯登录。密码只保存加盐哈希；登录后自动带出账号绑定的存档码。";
+}
+
+function clearAccount({ clearCode = false } = {}) {
+  profile.account = null;
+  if (clearCode) {
+    profile.cloudCode = "";
+    profile.lastSync = 0;
+  }
+  persist(profile);
+  ui.renderAuth(null, authNote());
+  ui.renderHome(profile, Boolean(profile.run));
+  renderSave();
+}
+
+async function syncAccountCloud() {
+  if (!cloud.enabled || !profile.cloudCode || serverInfo.maintenance) return;
+  await pullCloud(profile.cloudCode, false);
+  await pushCloud(false);
+}
+
+async function applyAccount(account, { sync = true } = {}) {
+  if (!account) return;
+  profile.account = {
+    qq: account.qq,
+    cloudCode: account.cloudCode || profile.cloudCode || "",
+    createdAt: account.createdAt || 0,
+  };
+  if (account.cloudCode) profile.cloudCode = account.cloudCode;
+  persist(profile);
+  ui.renderAuth(profile.account, authNote());
+  ui.renderHome(profile, Boolean(profile.run));
+  renderSave();
+  if (sync) await syncAccountCloud();
+}
+
+async function initAuth() {
+  ui.renderAuth(profile.account || null, authNote());
+  if (!serverInfo.auth) {
+    if (profile.account) clearAccount();
+    return;
+  }
+  try {
+    const account = await auth.me();
+    if (account) {
+      const changed = !profile.account || profile.account.qq !== account.qq || profile.account.cloudCode !== account.cloudCode;
+      await applyAccount(account, { sync: changed });
+    } else if (profile.account) {
+      clearAccount();
+    }
+  } catch (err) {
+    if (err.status === 401) {
+      if (profile.account) clearAccount();
+      return;
+    }
+    ui.renderAuth(profile.account || null, `${authNote()} ${authErrorMessage(err)}`);
+  }
+}
+
 function renderSave(statusText) {
   ui.renderSave(profile, cloud, statusText);
 }
@@ -317,9 +384,12 @@ async function initCloud() {
   serverInfo.maintenance = Boolean(cfg.maintenance);
   serverInfo.build = cfg.build || "";
   serverInfo.version = cfg.version || "";
+  serverInfo.net = cfg.net || "";
+  serverInfo.auth = cfg.auth !== false && cfg.net !== "static-dev";
   applyServerInfo();
   renderSave();
   if (cloud.enabled && profile.cloudCode && !serverInfo.maintenance) pullCloud(profile.cloudCode, false);
+  await initAuth();
 }
 
 /* ---------------- 渲染循环 ---------------- */
@@ -340,19 +410,66 @@ function playEvents(events) {
   for (const ev of events) {
     switch (ev.e) {
       case "wave":
-        fx.banner = { text: `第 ${ev.n} 波`, life: 2.2, max: 2.2 };
+        fx.banner = { text: ev.count ? `第 ${ev.n} 波 · ${ev.count} 只` : `第 ${ev.n} 波`, life: 2.2, max: 2.2 };
         audio.play("wave");
         break;
+      case "spawn": {
+        const def = GHOSTS[ev.type] || GHOSTS.wraith;
+        audio.play(`spawn:${ev.type}`);
+        audio.entrance(ev.type, ev.elite);
+        if (ev.elite) audio.play("spawn:elite");
+        if (!S.seenGhosts.has(ev.type)) {
+          S.seenGhosts.add(ev.type);
+          ui.toast(`${def.name} · ${def.trait}`, 2600);
+        }
+        break;
+      }
       case "shot":
         audio.play(`shot:${ev.kind}`);
         break;
       case "kill":
-        audio.play("kill");
+        audio.play(`kill:${ev.type}`);
         break;
       case "door":
-        audio.play("hit");
-        if (ev.pi === S.me) vibrate(30);
+        audio.play(ev.type ? `attack:${ev.type}` : "hit");
+        if (ev.pi === S.me) vibrate(profile.settings.mild ? 18 : 30);
         break;
+      case "skill": {
+        const def = GHOSTS[ev.type] || GHOSTS.wraith;
+        const mine = ev.pi === S.me;
+        if (ev.stage === "start") {
+          audio.play("qte:start");
+          if (mine) vibrate([30, 30, 60]);
+          else ui.toast("室友被鬼技能缠住了", 1500);
+          if (ev.type === "sadako") {
+            const gh = S.game?.ghosts.find((item) => item.id === ev.ghostId);
+            if (gh && gh.inRoom) {
+              gh.rx = gh.x;
+              gh.ry = gh.y;
+            }
+          }
+        } else if (ev.stage === "tap") {
+          audio.play("qte:tap");
+        } else if (ev.stage === "success") {
+          audio.play("qte:success");
+          if (mine) {
+            ui.toast(`挣脱成功 · +${ev.reward || 0} 金币`, 1600);
+            vibrate(24);
+          } else {
+            ui.toast("室友挣脱了，门暂时稳住", 1500);
+          }
+        } else if (ev.stage === "fail") {
+          audio.play("qte:fail");
+          if (mine) {
+            ui.toast(`${def.name}的技能得手了，门 -${Math.max(1, Math.round(ev.damage || 0))}`, 2200);
+            vibrate([60, 40, 110]);
+          } else {
+            ui.toast(`室友没挣脱，${def.name}得手了`, 1800);
+          }
+        }
+        if (ev.stage !== "tap" && S.game) ui.setHud(S.game, S.me);
+        break;
+      }
       case "dead":
         audio.play("dead");
         vibrate([50, 40, 90]);
@@ -362,7 +479,7 @@ function playEvents(events) {
         vibrate([70, 50, 140]);
         break;
       case "drain":
-        audio.play("drain");
+        audio.play("feast");
         vibrate(24);
         break;
       case "build":
@@ -402,6 +519,10 @@ function frame(now) {
     const events = drainEvents(g);
     if (events.length) {
       fxFromEvents(fx, events, g.mode);
+      if (profile.settings.mild) {
+        fx.shake *= 0.45;
+        fx.flash = Math.min(fx.flash, 0.3);
+      }
       playEvents(events);
       if (S.role === "host" && S.mode === "duo" && S.netQueue.length < 260) S.netQueue.push(...events);
     }
@@ -669,8 +790,30 @@ ui.on("copy-lobby", async () => {
   ui.toast(ok ? "房号已复制" : `房号：${S.roomCode}`);
 });
 
+function struggleNow() {
+  const g = S.game;
+  if (!g || !S.running || S.paused) return;
+  const p = g.players[S.me];
+  if (!p?.qte) return;
+  if (S.role === "host") {
+    const res = applyAction(g, S.me, { type: "struggle" });
+    if (!res.ok) ui.toast(res.why);
+  } else if (net.open) {
+    net.send({ k: "act", a: { type: "struggle" } });
+  } else {
+    ui.toast("连接断了");
+  }
+}
+
+ui.on("struggle", () => struggleNow());
+
 ui.on("action", (id) => {
   const g = S.game;
+  const me = g?.players[S.me];
+  if (me?.qte) {
+    ui.toast("先处理正在发生的鬼技能");
+    return;
+  }
   if (!g || !S.running || S.paused) return;
   const p = g.players[S.me];
   if (!p || !p.alive) {
@@ -834,9 +977,48 @@ ui.on("toggle-music", () => {
   if (profile.settings.music) audio.play("ui");
 });
 
+ui.on("toggle-mild", () => {
+  profile.settings.mild = !profile.settings.mild;
+  persist(profile);
+  audio.setMild(profile.settings.mild);
+  ui.renderSettings(profile.settings, profile.name);
+  if (!profile.settings.mild) vibrate(20);
+});
+
 ui.on("name", (value) => {
   profile.name = value.trim().slice(0, 12);
   persist(profile);
+});
+
+ui.on("auth-submit", async ({ mode, qq, password }) => {
+  if (!serverInfo.auth) {
+    ui.authError(authNote());
+    return;
+  }
+  ui.authBusy(true);
+  ui.authError("");
+  try {
+    const account = mode === "register"
+      ? await auth.register(qq, password, profile.cloudCode)
+      : await auth.login(qq, password);
+    await applyAccount(account);
+    ui.toast(mode === "register" ? "账号建好了，已登录" : "登录成功");
+  } catch (err) {
+    ui.authError(authErrorMessage(err));
+  } finally {
+    ui.authBusy(false);
+  }
+});
+
+ui.on("auth-logout", async () => {
+  try {
+    await auth.logout();
+  } catch (err) {
+    ui.toast(`退出失败：${authErrorMessage(err)}`);
+    return;
+  }
+  clearAccount({ clearCode: true });
+  ui.toast("已退出，本地进度还在；云端存档码已从本机移除");
 });
 
 ui.on("gen-code", async () => {
@@ -887,6 +1069,7 @@ ui.on("screen", (name) => {
   }
   if (name === "save") renderSave();
   if (name === "settings") ui.renderSettings(profile.settings, profile.name);
+  if (name === "account") ui.renderAuth(profile.account || null, authNote());
 });
 
 async function copyText(text) {
@@ -932,6 +1115,12 @@ document.addEventListener(
 
 document.addEventListener("keydown", (e) => {
   if (ui.screen !== "game" || !S.running) return;
+  const me = S.game?.players[S.me];
+  if (me?.qte && (e.code === "Space" || e.key === " " || e.key === "f" || e.key === "F")) {
+    e.preventDefault();
+    if (!e.repeat) struggleNow();
+    return;
+  }
   if (e.key >= "1" && e.key <= "8") {
     const cards = document.querySelectorAll("#actions .act");
     const card = cards[Number(e.key) - 1];
@@ -957,11 +1146,12 @@ document.addEventListener("visibilitychange", () => {
 window.addEventListener("pagehide", saveRun);
 
 if (typeof window !== "undefined") {
-  window.__dorm = { S, profile, ui, net, get cloud() { return cloud; }, saveRun, startSolo };
+  window.__dorm = { S, profile, ui, net, auth, get cloud() { return cloud; }, saveRun, startSolo };
 }
 
 audio.setEnabled(profile.settings.sound);
 audio.setMusicEnabled(profile.settings.music !== false);
+audio.setMild(profile.settings.mild !== false);
 audio.setScene("home");
 ui.setSound(profile.settings.sound);
 ui.renderHome(profile, Boolean(profile.run));

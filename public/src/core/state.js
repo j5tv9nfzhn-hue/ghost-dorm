@@ -3,6 +3,7 @@ import {
   CORRIDOR,
   SPAWN_X,
   GHOSTS,
+  GHOST_SKILLS,
   ROOMS,
   ROOM,
   TURRETS,
@@ -22,10 +23,12 @@ import {
   waveDps,
   waveHp,
   waveSpeed,
+  waveCount,
+  isEliteWave,
 } from "./constants.js";
 import { DEFAULT_CHAR, charMods } from "./characters.js";
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 function modsOf(p) {
   if (!p.mods) p.mods = charMods(p.char || DEFAULT_CHAR);
@@ -74,6 +77,8 @@ function newPlayer(idx, name, charId) {
     hurt: 0,
     healed: 0,
     kills: 0,
+    qte: null,
+    skillLock: 0,
   };
 }
 
@@ -93,6 +98,7 @@ export function createGame({ mode = "solo", names = [], seed = 0, chars = [] } =
     nextId: 1,
     players: rooms.map((_, i) => newPlayer(i, names[i], chars[i])),
     ghosts: [],
+    props: [],
     events: [],
     status: "playing",
     winner: null,
@@ -133,12 +139,15 @@ export function tick(g, dt) {
     p.drainAcc += dt;
     if (p.drainAcc >= BAL.breach.eventEvery) {
       p.drainAcc = 0;
-      pushEvent(g, { e: "drain", pi: p.idx, hp: Math.round(p.hp) });
+      const feeder = g.ghosts.find((gh) => gh.pi === p.idx && gh.feasting);
+      pushEvent(g, { e: "drain", pi: p.idx, hp: Math.round(p.hp), type: feeder ? feeder.type : "", elite: Boolean(feeder && feeder.elite) });
     }
     if (p.hp <= 0) eliminate(g, p);
   }
 
+  updateQte(g, dt);
   updateGhosts(g, dt);
+  updateProps(g, dt);
 
   if (g.ghosts.some((gh) => gh.hp <= 0)) {
     g.ghosts = g.ghosts.filter((gh) => gh.hp > 0);
@@ -149,45 +158,58 @@ function spawnWave(g) {
   const n = g.wave;
   const alive = g.players.filter((p) => p.alive);
   if (!alive.length) return;
-  const count = 1 + Math.floor((n - 1) / 4);
+  const count = waveCount(n);
   for (let i = 0; i < count; i++) {
     const target = alive[Math.floor(nextRandom(g) * alive.length)];
-    spawnGhost(g, pickGhostType(g, n), target.idx);
+    spawnGhost(g, pickGhostType(g, n), target.idx, { elite: isEliteWave(n) && i === 0 && count > 1 });
   }
   g.waveStarted = n;
   g.wave = n + 1;
   g.waveBanner = 2.4;
   g.nextWaveAt = g.t + BAL.wave.interval;
-  pushEvent(g, { e: "wave", n });
+  pushEvent(g, { e: "wave", n, count });
 }
 
 function pickGhostType(g, wave) {
-  const r = nextRandom(g);
-  if (wave >= 7 && r < 0.18) return "hulk";
-  if (wave >= 4 && r < 0.42) return "shade";
+  const table = Object.entries(GHOSTS)
+    .filter(([, def]) => wave >= (def.from || 1))
+    .map(([type, def]) => [type, def.weight || 1]);
+  let total = 0;
+  for (const [, weight] of table) total += weight;
+  let r = nextRandom(g) * total;
+  for (const [type, weight] of table) {
+    r -= weight;
+    if (r <= 0) return type;
+  }
   return "wraith";
 }
 
-function spawnGhost(g, typeKey, pi) {
-  const def = GHOSTS[typeKey];
+function spawnGhost(g, typeKey, pi, opts = {}) {
+  const def = GHOSTS[typeKey] || GHOSTS.wraith;
+  const elite = Boolean(opts.elite);
+  const eliteMod = elite ? BAL.elite : { hp: 1, dps: 1, speed: 1, bounty: 1 };
   const room = roomOf(g.mode, pi);
-  const hp = Math.max(1, Math.round(waveHp(g.wave) * def.hp));
+  const hp = Math.max(1, Math.round(waveHp(g.wave) * def.hp * eliteMod.hp));
   const fromLeft = nextRandom(g) < 0.5;
   const spawn = SPAWN_X[g.mode] || SPAWN_X.solo;
   const attackX = room.doorX + randRange(g, -30, 30);
+  const lane = randRange(g, -18, 26);
   const ghost = {
     id: g.nextId++,
     type: typeKey,
     pi,
     x: fromLeft ? spawn.left : spawn.right,
-    y: CORRIDOR.walkY + randRange(g, -18, 26),
+    y: CORRIDOR.walkY + lane,
     hp,
     maxHp: hp,
-    dps: waveDps(g.wave) * def.dps,
-    speed: waveSpeed(g.wave) * def.speed,
+    dps: waveDps(g.wave) * def.dps * eliteMod.dps,
+    speed: waveSpeed(g.wave) * def.speed * eliteMod.speed,
+    elite,
+    enraged: false,
+    bornAt: g.t,
     phase: "walk",
     path: [
-      [room.doorX + randRange(g, -26, 26), CORRIDOR.walkY + randRange(g, -8, 8)],
+      [room.doorX + randRange(g, -26, 26), CORRIDOR.walkY + lane * 0.4],
       [attackX, WALL.y - 26],
     ],
     atkCd: 0.45,
@@ -197,8 +219,12 @@ function spawnGhost(g, typeKey, pi) {
     lunge: 0,
     bob: nextRandom(g) * Math.PI * 2,
     lastHitBy: -1,
+    skillAt: g.t + randRange(g, (GHOST_SKILLS[typeKey]?.first || 8) - 2, (GHOST_SKILLS[typeKey]?.first || 8) + 3),
+    skillActive: false,
+    inRoom: false,
   };
   g.ghosts.push(ghost);
+  pushEvent(g, { e: "spawn", id: ghost.id, type: typeKey, pi, x: ghost.x, y: ghost.y, elite });
   return ghost;
 }
 
@@ -213,6 +239,7 @@ function retarget(g, ghost) {
   const target = alive[Math.floor(nextRandom(g) * alive.length)];
   const room = roomOf(g.mode, target.idx);
   ghost.pi = target.idx;
+  ghost.feasting = false;
   ghost.phase = "walk";
   ghost.path = [
     [ghost.x, WALL.y - 26],
@@ -221,12 +248,190 @@ function retarget(g, ghost) {
   ];
 }
 
+function maybeStartSkill(g, gh, p) {
+  const def = GHOST_SKILLS[gh.type];
+  if (!def || gh.skillActive || p.qte || p.breached || !p.alive) return false;
+  if (g.t < (p.skillLock || 0)) return false;
+  if (typeof gh.skillAt !== "number") gh.skillAt = g.t + def.first;
+  if (g.t < gh.skillAt || g.t < gh.stunUntil) return false;
+  startSkill(g, gh, p, def);
+  return true;
+}
+
+function startSkill(g, gh, p, def) {
+  const room = roomOf(g.mode, p.idx);
+  const bed = bedRect(room);
+  const eliteBoost = gh.elite ? 1.15 : 1;
+  gh.skillActive = true;
+  gh.phase = "skill";
+  gh.path = [];
+  gh.atkCd = Math.max(gh.atkCd, def.duration + 1.4);
+  gh.inRoom = false;
+
+  if (def.prop === "tv") {
+    // 电视出现在房间右侧，贞子从电视和床之间爬起来
+    g.props.push({
+      id: g.nextId++,
+      type: "tv",
+      pi: p.idx,
+      ghostId: gh.id,
+      x: room.x + room.w * 0.76,
+      y: ROOM.y + 258,
+      bornAt: g.t,
+      until: g.t + def.duration + 6,
+      state: "on",
+    });
+    gh.inRoom = true;
+    gh.x = bed.x + bed.w * 0.72;
+    gh.y = bed.y + bed.h * 0.2;
+  }
+
+  const needed = def.needed + (gh.elite ? 2 : 0);
+  p.qte = {
+    key: def.key,
+    type: gh.type,
+    ghostId: gh.id,
+    title: def.title,
+    desc: def.desc,
+    verb: def.verb,
+    needed,
+    progress: 0,
+    startedAt: g.t,
+    until: g.t + def.duration,
+    damage: def.damage * eliteBoost,
+    reward: Math.round(def.reward * (gh.elite ? 1.6 : 1)),
+    color: def.color,
+    elite: Boolean(gh.elite),
+  };
+  pushEvent(g, {
+    e: "skill",
+    stage: "start",
+    pi: p.idx,
+    type: gh.type,
+    key: def.key,
+    ghostId: gh.id,
+    title: def.title,
+    desc: def.desc,
+    needed,
+    color: def.color,
+    elite: Boolean(gh.elite),
+    x: room.doorX,
+    y: WALL.y,
+  });
+}
+
+function releaseSkillGhost(g, q) {
+  const gh = g.ghosts.find((item) => item.id === q.ghostId);
+  if (gh) {
+    gh.skillActive = false;
+    gh.inRoom = false;
+    gh.phase = "attack";
+    gh.path = [];
+    if (q.type === "sadako") {
+      const room = roomOf(g.mode, gh.pi);
+      gh.x = room.doorX;
+      gh.y = WALL.y - 26;
+    }
+    gh.atkCd = 1.2;
+    gh.skillAt = g.t + (GHOST_SKILLS[q.type]?.cooldown || 24);
+    const owner = g.players[gh.pi];
+    if (owner) owner.skillLock = g.t + 4.5;
+  }
+  for (const prop of g.props) {
+    if (prop.ghostId !== q.ghostId || prop.type !== "tv") continue;
+    prop.state = q._success ? "off" : "broken";
+    prop.until = Math.min(prop.until, g.t + 4);
+  }
+}
+
+function resolveSkill(g, p, success, reason) {
+  const q = p.qte;
+  if (!q) return null;
+  p.qte = null;
+  q._success = Boolean(success);
+  const gh = g.ghosts.find((item) => item.id === q.ghostId);
+  releaseSkillGhost(g, q);
+  const room = roomOf(g.mode, p.idx);
+  if (success) {
+    p.coins += q.reward;
+    g.stats.earned += q.reward;
+    if (gh && gh.hp > 0) gh.stunUntil = Math.max(gh.stunUntil, g.t + 1.3);
+    pushEvent(g, {
+      e: "skill",
+      stage: "success",
+      pi: p.idx,
+      type: q.type,
+      key: q.key,
+      ghostId: q.ghostId,
+      reward: q.reward,
+      color: q.color,
+      elite: q.elite,
+      x: room.doorX,
+      y: WALL.y,
+    });
+  } else {
+    const shield = g.t < p.shieldUntil;
+    const dmg = p.door.maxHp * q.damage * (shield ? 0.3 : 1);
+    p.door.hp = Math.max(0, p.door.hp - dmg);
+    p.hurt = 0.35;
+    g.stats.damage += dmg;
+    pushEvent(g, {
+      e: "skill",
+      stage: "fail",
+      pi: p.idx,
+      type: q.type,
+      key: q.key,
+      ghostId: q.ghostId,
+      damage: dmg,
+      shield,
+      color: q.color,
+      elite: q.elite,
+      x: room.doorX,
+      y: WALL.y,
+    });
+    if (p.door.hp <= 0 && !p.breached && gh) breach(g, p, gh);
+  }
+  return q;
+}
+
+function updateQte(g, dt) {
+  for (const p of g.players) {
+    const q = p.qte;
+    if (!q) continue;
+    const gh = g.ghosts.find((item) => item.id === q.ghostId);
+    if (!p.alive || p.breached) {
+      p.qte = null;
+      releaseSkillGhost(g, { ...q, _success: false });
+      pushEvent(g, { e: "skill", stage: "cancel", pi: p.idx, type: q.type, key: q.key, ghostId: q.ghostId });
+      continue;
+    }
+    if (!gh || gh.hp <= 0) {
+      resolveSkill(g, p, true, "kill");
+      continue;
+    }
+    if (g.t >= q.until) resolveSkill(g, p, false, "timeout");
+  }
+}
+
+function updateProps(g, dt) {
+  if (!g.props.length) return;
+  g.props = g.props.filter((prop) => !prop.until || g.t < prop.until);
+}
+
 function updateGhosts(g, dt) {
   for (const gh of g.ghosts) {
     if (gh.hp <= 0) continue;
+    if (gh.skillActive) {
+      gh.phase = "skill";
+      continue;
+    }
+    const def = GHOSTS[gh.type] || GHOSTS.wraith;
     const stunned = g.t < gh.stunUntil;
     const slowed = g.t < gh.slowUntil;
-    const speed = gh.speed * (slowed ? 0.55 : 1) * (stunned ? 0 : 1);
+    const enraged = Boolean(def.enrage && gh.hp / gh.maxHp <= def.enrage.at);
+    if (gh.enraged !== enraged) gh.enraged = enraged;
+    const rageSpeed = enraged ? def.enrage.speed : 1;
+    const speed = gh.speed * rageSpeed * (slowed ? 0.55 : 1) * (stunned ? 0 : 1);
 
     if (gh.path.length) {
       const target = gh.path[0];
@@ -248,7 +453,16 @@ function updateGhosts(g, dt) {
 
     gh.phase = "attack";
     const p = g.players[gh.pi];
-    if (!p || !p.alive || p.breached) {
+    if (!p || !p.alive) {
+      retarget(g, gh);
+      continue;
+    }
+    if (p.breached) {
+      // 破门的那只鬼留在床边进食；其余鬼改去撞还活着的人
+      if (gh.feasting) {
+        gh.phase = "feast";
+        continue;
+      }
       retarget(g, gh);
       continue;
     }
@@ -256,16 +470,18 @@ function updateGhosts(g, dt) {
       gh.phase = "feast";
       continue;
     }
+    if (maybeStartSkill(g, gh, p)) continue;
     gh.atkCd -= dt;
     if (gh.atkCd <= 0) {
       gh.atkCd += 0.52;
       gh.lunge = 0.22;
       const shield = g.t < p.shieldUntil;
-      const dmg = gh.dps * 0.52 * (shield ? 0.12 : 1);
+      const rageDps = enraged ? def.enrage.dps : 1;
+      const dmg = gh.dps * 0.52 * rageDps * (shield ? 0.12 : 1);
       p.door.hp = Math.max(0, p.door.hp - dmg);
       p.hurt = 0.2;
       g.stats.damage += dmg;
-      pushEvent(g, { e: "door", pi: p.idx, dmg, shield });
+      pushEvent(g, { e: "door", pi: p.idx, dmg, shield, type: gh.type, elite: Boolean(gh.elite) });
       if (p.door.hp <= 0 && !p.breached) breach(g, p, gh);
     }
   }
@@ -288,7 +504,7 @@ function breach(g, p, gh) {
     [room.doorX + (p.idx === 0 ? 42 : -42), ROOM.y + 150],
     [bed.x + bed.w * 0.62, bed.y + bed.h * 0.46],
   ];
-  pushEvent(g, { e: "breach", pi: p.idx, type: gh.type, x: room.doorX, y: WALL.y });
+  pushEvent(g, { e: "breach", pi: p.idx, type: gh.type, elite: Boolean(gh.elite), x: room.doorX, y: WALL.y });
   for (const other of g.ghosts) {
     if (other !== gh && other.pi === p.idx) retarget(g, other);
   }
@@ -341,7 +557,10 @@ function runTurrets(g, p, dt) {
     tur.cd = stats.cd;
     const def = TURRETS[tur.type];
     hitGhost(g, target, stats.dmg * modsOf(p).turret, p.idx, tur.type);
-    if (def.slow && target.hp > 0) target.slowUntil = g.t + def.slow;
+    if (def.slow && target.hp > 0) {
+      const resist = GHOSTS[target.type]?.slowResist ?? 1;
+      target.slowUntil = g.t + def.slow * resist;
+    }
     const shot = {
       e: "shot",
       kind: tur.type,
@@ -384,7 +603,8 @@ function hitGhost(g, gh, dmg, pi, kind) {
   gh.hurt = 0.14;
   gh.lastHitBy = pi;
   if (gh.hp <= 0) {
-    let bounty = Math.round(waveBounty(g.waveStarted || g.wave) * GHOSTS[gh.type].bounty);
+    let bounty = Math.round(waveBounty(g.waveStarted || g.wave) * (GHOSTS[gh.type] || GHOSTS.wraith).bounty);
+    if (gh.elite) bounty = Math.round(bounty * BAL.elite.bounty);
     const owner = g.players[gh.lastHitBy];
     if (owner && owner.alive) {
       bounty = Math.round(bounty * modsOf(owner).bounty);
@@ -393,7 +613,7 @@ function hitGhost(g, gh, dmg, pi, kind) {
       g.stats.earned += bounty;
     }
     g.stats.kills += 1;
-    pushEvent(g, { e: "kill", x: gh.x, y: gh.y - 20, type: gh.type, pi, coins: bounty, kind });
+    pushEvent(g, { e: "kill", x: gh.x, y: gh.y - 20, type: gh.type, elite: Boolean(gh.elite), pi, coins: bounty, kind });
   }
 }
 
@@ -406,8 +626,28 @@ export function applyAction(g, pi, action) {
   if (!p) return fail("无此玩家");
   if (g.status !== "playing") return fail("本局已结束");
   if (!p.alive) return fail("你已被淘汰");
-  if (p.breached) return fail("门已经破了，你动不了");
   const act = action || {};
+
+  if (act.type === "struggle") {
+    if (!p.qte) return fail("现在没有要挣脱的");
+    const q = p.qte;
+    q.progress += 1;
+    pushEvent(g, {
+      e: "skill",
+      stage: "tap",
+      pi,
+      type: q.type,
+      key: q.key,
+      progress: q.progress,
+      needed: q.needed,
+      color: q.color,
+    });
+    if (q.progress >= q.needed) resolveSkill(g, p, true, "taps");
+    return { ok: true, progress: q.progress, needed: q.needed };
+  }
+
+  if (p.breached) return fail("门已经破了，你动不了");
+  if (p.qte) return fail("先处理正在发生的鬼技能");
 
   switch (act.type) {
     case "bed": {
@@ -481,7 +721,8 @@ export function applyAction(g, pi, action) {
       let stunned = 0;
       for (const gh of g.ghosts) {
         if (Math.hypot(gh.x - room.doorX, gh.y - WALL.y) < BAL.flash.radius) {
-          gh.stunUntil = Math.max(gh.stunUntil, g.t + BAL.flash.dur);
+          const resist = (GHOSTS[gh.type] || GHOSTS.wraith).stunResist ?? 1;
+          gh.stunUntil = Math.max(gh.stunUntil, g.t + BAL.flash.dur * resist);
           stunned += 1;
         }
       }
@@ -561,6 +802,33 @@ export function netSnapshot(g, events = []) {
       flashUntil: round(p.flashUntil, 2),
       hurt: round(p.hurt, 2),
       kills: p.kills,
+      qte: p.qte
+        ? {
+            key: p.qte.key,
+            type: p.qte.type,
+            ghostId: p.qte.ghostId,
+            title: p.qte.title,
+            desc: p.qte.desc,
+            verb: p.qte.verb,
+            needed: p.qte.needed,
+            progress: p.qte.progress,
+            startedAt: round(p.qte.startedAt, 2),
+            until: round(p.qte.until, 2),
+            color: p.qte.color,
+            elite: Boolean(p.qte.elite),
+          }
+        : null,
+    })),
+    props: g.props.map((prop) => ({
+      id: prop.id,
+      type: prop.type,
+      pi: prop.pi,
+      ghostId: prop.ghostId,
+      x: round(prop.x, 1),
+      y: round(prop.y, 1),
+      bornAt: round(prop.bornAt, 2),
+      until: round(prop.until, 2),
+      state: prop.state,
     })),
     ghosts: g.ghosts.map((gh) => ({
       id: gh.id,
@@ -570,6 +838,9 @@ export function netSnapshot(g, events = []) {
       y: round(gh.y, 1),
       hp: round(gh.hp, 1),
       maxHp: gh.maxHp,
+      elite: Boolean(gh.elite),
+      enraged: Boolean(gh.enraged),
+      bornAt: round(gh.bornAt ?? -1, 2),
       phase: gh.phase,
       feasting: Boolean(gh.feasting),
       stunUntil: round(gh.stunUntil, 2),
@@ -578,6 +849,8 @@ export function netSnapshot(g, events = []) {
       lunge: round(gh.lunge, 2),
       bob: round(gh.bob, 2),
       atkCd: round(gh.atkCd, 2),
+      skillActive: Boolean(gh.skillActive),
+      inRoom: Boolean(gh.inRoom),
     })),
     ev: events,
   };
@@ -619,12 +892,23 @@ export function applySnapshot(g, s) {
     p.flashUntil = d.flashUntil;
     p.hurt = d.hurt;
     p.kills = d.kills;
+    p.qte = d.qte || null;
   }
   const prev = new Map(g.ghosts.map((gh) => [gh.id, gh]));
   g.ghosts = (s.ghosts || []).map((sg) => {
     const old = prev.get(sg.id);
-    return { ...sg, rx: old && old.rx !== undefined ? old.rx : sg.x, ry: old && old.ry !== undefined ? old.ry : sg.y };
+    return {
+      ...sg,
+      elite: Boolean(sg.elite),
+      enraged: Boolean(sg.enraged),
+      skillActive: Boolean(sg.skillActive),
+      inRoom: Boolean(sg.inRoom),
+      bornAt: typeof sg.bornAt === "number" ? sg.bornAt : -1,
+      rx: old && old.rx !== undefined ? old.rx : sg.x,
+      ry: old && old.ry !== undefined ? old.ry : sg.y,
+    };
   });
+  g.props = Array.isArray(s.props) ? s.props.map((prop) => ({ ...prop })) : [];
   g.events = Array.isArray(s.ev) ? s.ev.slice(0, 220) : [];
 }
 
@@ -636,17 +920,29 @@ export function serializeRun(g) {
 export function restoreRun(raw) {
   try {
     const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
-    if (!parsed || parsed.v !== SAVE_VERSION) return null;
+    if (!parsed || (parsed.v !== SAVE_VERSION && parsed.v !== 3)) return null;
     if (parsed.mode !== "solo" || parsed.status !== "playing") return null;
     if (!Array.isArray(parsed.players) || !Array.isArray(parsed.ghosts)) return null;
+    parsed.v = SAVE_VERSION;
     parsed.events = [];
     parsed.rand = parsed.rand >>> 0;
+    if (!Array.isArray(parsed.props)) parsed.props = [];
+    for (const gh of parsed.ghosts) {
+      if (typeof gh.bornAt !== "number") gh.bornAt = -1;
+      if (typeof gh.elite !== "boolean") gh.elite = false;
+      if (typeof gh.enraged !== "boolean") gh.enraged = false;
+      if (typeof gh.skillActive !== "boolean") gh.skillActive = false;
+      if (typeof gh.inRoom !== "boolean") gh.inRoom = false;
+      if (typeof gh.skillAt !== "number") gh.skillAt = parsed.t + (GHOST_SKILLS[gh.type]?.first || 8);
+    }
     for (const p of parsed.players) {
       if (typeof p.hpMax !== "number") p.hpMax = BAL.breach.hp;
       if (typeof p.hp !== "number") p.hp = p.hpMax;
       if (typeof p.breached !== "boolean") p.breached = false;
       if (typeof p.breachAt !== "number") p.breachAt = -1;
       if (typeof p.drainAcc !== "number") p.drainAcc = 0;
+      if (!Object.prototype.hasOwnProperty.call(p, "qte")) p.qte = null;
+      if (typeof p.skillLock !== "number") p.skillLock = 0;
     }
     return parsed;
   } catch {

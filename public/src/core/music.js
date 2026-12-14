@@ -318,6 +318,26 @@ export function createMusic() {
     applyScene();
   }
 
+  let duckTimer = 0;
+
+  function duck(seconds = 3) {
+    if (!ac || !sceneGain) return;
+    const target = sceneGain;
+    const now = ac.currentTime;
+    const base = paused ? 0.2 : 1;
+    target.gain.cancelScheduledValues(now);
+    target.gain.setValueAtTime(target.gain.value, now);
+    target.gain.linearRampToValueAtTime(base * 0.22, now + 0.18);
+    const token = ++duckTimer;
+    setTimeout(() => {
+      if (token !== duckTimer || !ac || sceneGain !== target) return;
+      const t = ac.currentTime;
+      target.gain.cancelScheduledValues(t);
+      target.gain.setValueAtTime(target.gain.value, t);
+      target.gain.linearRampToValueAtTime(paused ? 0.2 : 1, t + 1.2);
+    }, Math.max(400, seconds * 1000));
+  }
+
   function setIntensity(v) {
     intensity = Math.max(0, Math.min(1, Number(v) || 0));
   }
@@ -345,6 +365,7 @@ export function createMusic() {
     setScene,
     setIntensity,
     setPaused,
+    duck,
     setEnabled,
     get scene() {
       return sceneName;

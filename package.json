@@ -1,6 +1,6 @@
 {
   "name": "ghost-dorm",
-  "version": "1.2.1",
+  "version": "1.5.0",
   "private": true,
   "type": "module",
   "description": "猛鬼宿舍 Web 版 —— 单人守夜 + 双人私密联机 + 云存档",
@@ -11,7 +11,8 @@
     "sim": "node tools/sim.mjs",
     "check": "node tools/check.mjs",
     "test": "node tools/check.mjs",
-    "test:admin": "node tools/admin-test.mjs"
+    "test:admin": "node tools/admin-test.mjs",
+    "test:auth": "node tools/auth-test.mjs"
   },
   "devDependencies": {
     "wrangler": "^4.40.0"

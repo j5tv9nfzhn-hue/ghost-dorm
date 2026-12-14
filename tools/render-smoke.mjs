@@ -51,10 +51,11 @@ function makeCanvas() {
 globalThis.document = { createElement: () => makeCanvas() };
 globalThis.window = { devicePixelRatio: 2 };
 
-const { createRenderer } = await import("../public/src/core/render.js");
+const { createRenderer, drawGhostPortrait } = await import("../public/src/core/render.js");
 const { createMenuScene } = await import("../public/src/menu.js");
 const { createGame, tick } = await import("../public/src/core/state.js");
 const { CHARACTERS, getChar } = await import("../public/src/core/characters.js");
+const { GHOSTS, GHOST_SKILLS } = await import("../public/src/core/constants.js");
 const { createFx } = await import("../public/src/core/fx.js");
 
 let failed = 0;
@@ -84,43 +85,119 @@ const renderer = createRenderer(canvas);
 renderer.resize(880, 720, 2);
 const fx = createFx();
 check("单人战斗（含破门）", () => {
-  renderer.draw(game, fx, { me: 0 });
   const p = game.players[0];
+  p.turrets = [
+    { type: "gun", lvl: 4, cd: 0.2 },
+    { type: "frost", lvl: 5, cd: 0.2 },
+    { type: "tesla", lvl: 3, cd: 0.2 },
+  ];
+  renderer.draw(game, fx, { me: 0 });
   p.breached = true;
   p.hp = 42;
   p.alive = true;
   game.status = "playing";
-  for (const [type, offset] of [
-    ["wraith", 0],
-    ["shade", 60],
-    ["hulk", 120],
-  ]) {
+  for (const [i, type] of Object.keys(GHOSTS).entries()) {
+    const offset = i * 56;
     game.ghosts.push({
       id: 900 + offset,
       type,
       pi: 0,
-      x: 460 + offset,
-      y: 520,
-      rx: 460 + offset,
-      ry: 520,
-      hp: 80,
+      x: 430 + offset,
+      y: 520 - (i % 2) * 20,
+      rx: 430 + offset,
+      ry: 520 - (i % 2) * 20,
+      hp: i % 3 ? 80 : 30,
       maxHp: 120,
       dps: 8,
       speed: 40,
-      phase: "feast",
-      feasting: true,
+      phase: i === 0 ? "attack" : "feast",
+      feasting: i !== 0,
+      elite: type === "bride",
+      enraged: type === "bride",
+      bornAt: i < 2 ? game.t - 0.25 : -1,
       path: [],
       atkCd: 0.4,
       stunUntil: -1,
       slowUntil: -1,
       hurt: 0,
-      lunge: 0,
+      lunge: i === 0 ? 0.12 : 0,
       bob: 1,
       lastHitBy: -1,
     });
   }
   renderer.draw(game, fx, { me: 0 });
 });
+
+for (const type of Object.keys(GHOSTS)) {
+  check(`鬼技能 ${type}`, () => {
+    const one = createGame({ mode: "solo", names: ["梁梁"], chars: ["hoodie"], seed: 9 });
+    one.status = "playing";
+    const p = one.players[0];
+    const skill = GHOST_SKILLS[type];
+    const gh = {
+      id: 700,
+      type,
+      pi: 0,
+      x: 500,
+      y: 300,
+      rx: 500,
+      ry: 300,
+      hp: 80,
+      maxHp: 120,
+      dps: 8,
+      speed: 40,
+      phase: "skill",
+      feasting: false,
+      elite: false,
+      enraged: false,
+      bornAt: -1,
+      path: [],
+      atkCd: 1,
+      stunUntil: -1,
+      slowUntil: -1,
+      hurt: 0,
+      lunge: 0,
+      bob: 1,
+      lastHitBy: -1,
+      skillActive: true,
+      inRoom: type === "sadako",
+    };
+    one.ghosts.push(gh);
+    p.qte = {
+      key: skill.key,
+      type,
+      ghostId: gh.id,
+      title: skill.title,
+      desc: skill.desc,
+      verb: skill.verb,
+      needed: skill.needed,
+      progress: Math.floor(skill.needed / 2),
+      startedAt: 0,
+      until: skill.duration,
+      damage: skill.damage,
+      reward: skill.reward,
+      color: skill.color,
+      elite: false,
+    };
+    if (skill.prop === "tv") {
+      one.props.push({
+        id: 701,
+        type: "tv",
+        pi: 0,
+        ghostId: gh.id,
+        x: 666,
+        y: 598,
+        bornAt: 0,
+        until: 30,
+        state: "on",
+      });
+    }
+    fx.time = 1;
+    renderer.draw(one, fx, { me: 0 });
+    p.qte.progress = skill.needed;
+    renderer.draw(one, fx, { me: 0 });
+  });
+}
 
 const portraits = makeCanvas();
 const portraitRenderer = createRenderer(portraits);
@@ -131,6 +208,13 @@ for (const c of CHARACTERS) {
     one.players[0].breached = true;
     one.players[0].hp = 30;
     portraitRenderer.draw(one, fx, { me: 0 });
+  });
+}
+
+const beastCanvas = makeCanvas();
+for (const type of Object.keys(GHOSTS)) {
+  check(`图鉴 ${type}`, () => {
+    drawGhostPortrait(beastCanvas, type, 1.4, { w: 220, h: 280, dpr: 2, enraged: type === "bride" });
   });
 }
 

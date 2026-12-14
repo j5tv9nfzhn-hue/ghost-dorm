@@ -1,11 +1,16 @@
 import { createGame, tick, applyAction } from "../public/src/core/state.js";
 import { BAL, bedCost, doorCost, doorHp, TURRETS, turretUpCost, repairCost } from "../public/src/core/constants.js";
 
-function runBot({ label, seed, think, dt = 1 / 30, maxT = 3600 }) {
+function runBot({ label, seed, think, taps = false, dt = 1 / 30, maxT = 3600 }) {
   const g = createGame({ mode: "solo", seed });
   let nextThink = 0;
+  let nextTap = 0;
   while (g.status === "playing" && g.t < maxT) {
     tick(g, dt);
+    if (taps && g.players[0].qte && g.t >= nextTap) {
+      nextTap = g.t + 0.12;
+      applyAction(g, 0, { type: "struggle" });
+    }
     if (g.t >= nextThink) {
       nextThink = g.t + 0.4;
       think(g);
@@ -80,8 +85,8 @@ const turtler = (g) => {
 
 const seeds = [12345, 777, 90210, 4242, 31337];
 for (const s of seeds) runBot({ label: "idle", seed: s, think: idle });
-for (const s of seeds) runBot({ label: "greedy", seed: s, think: greedy });
-for (const s of seeds) runBot({ label: "turtler", seed: s, think: turtler });
+for (const s of seeds) runBot({ label: "greedy", seed: s, think: greedy, taps: true });
+for (const s of seeds) runBot({ label: "turtler", seed: s, think: turtler, taps: true });
 
 console.log("\n关键数值：");
 for (let w = 1; w <= 16; w += 1) {

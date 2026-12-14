@@ -26,11 +26,37 @@ export default {
         supabaseUrl: env.SUPABASE_URL || "",
         supabaseAnonKey: env.SUPABASE_ANON_KEY || "",
         net: "durable-object",
+        auth: true,
         announcement: settings.announcement,
         maintenance: settings.maintenance,
         build: BUILD,
         version: VERSION,
       });
+    }
+
+    if (url.pathname === "/api/auth" || url.pathname.startsWith("/api/auth/")) {
+      if (request.method !== "GET" && request.method !== "POST") {
+        return json({ error: "method-not-allowed" }, 405);
+      }
+      let body;
+      if (request.method === "POST") {
+        body = await request.text();
+        if (body.length > 4096) return json({ error: "bad-body", message: "请求太大" }, 413);
+      }
+      const target = new URL(request.url);
+      target.pathname = `/auth${url.pathname.slice("/api/auth".length)}` || "/auth";
+      const headers = new Headers(request.headers);
+      headers.set("x-auth-ip", request.headers.get("CF-Connecting-IP") || request.headers.get("x-real-ip") || "local");
+      headers.set("x-auth-secure", url.protocol === "https:" ? "1" : "0");
+      if (body !== undefined) headers.set("content-type", "application/json");
+      const id = env.HUB.idFromName("main");
+      const stub = env.HUB.get(id);
+      const proxied = new Request(target.toString(), {
+        method: request.method,
+        headers,
+        body,
+      });
+      return stub.fetch(proxied);
     }
 
     if (url.pathname === "/api/health") {

@@ -57,6 +57,8 @@
             <div class="home-links">
               <button class="wood-btn" data-go="duo">双人联机<span>房号私密</span></button>
               <button class="wood-btn" data-go="save">云存档<span>存档码</span></button>
+              <button class="wood-btn" data-go="bestiary">鬼怪库<span>六只鬼 · 图鉴</span></button>
+              <button class="wood-btn" data-go="account" id="home-account-btn">QQ 账号<span id="home-account-sub">登录 / 注册</span></button>
               <button class="wood-btn" data-go="settings">设置<span>音效 · 昵称</span></button>
             </div>
             <div class="char-strip" id="char-strip"></div>
@@ -154,6 +156,22 @@
           </div>
           <div id="stage">
             <canvas id="canvas"></canvas>
+            <div id="qte" class="qte" hidden>
+              <div class="qte-card" id="qte-card">
+                <div class="qte-top">
+                  <span id="qte-kicker">鬼技能</span>
+                  <span id="qte-timer">0.0s</span>
+                </div>
+                <h3 id="qte-title"></h3>
+                <p class="qte-desc" id="qte-desc"></p>
+                <div class="qte-bar"><i id="qte-fill"></i></div>
+                <button type="button" class="qte-tap" id="qte-tap">
+                  <b id="qte-verb">快速点击</b>
+                  <span id="qte-count">0 / 0</span>
+                </button>
+                <p class="qte-hint">连续点击按钮，或按空格 / F</p>
+              </div>
+            </div>
             <div id="pause-veil" class="veil" hidden>
               <p>已暂停</p>
               <button class="big-btn primary" id="btn-resume">继续</button>
@@ -250,6 +268,10 @@
               <button class="switch" id="switch-music" role="switch" aria-checked="true"><i></i></button>
             </div>
             <div class="setting-row">
+              <div><b>温和模式</b><span class="muted">降低闪光和震屏，不突然吓人</span></div>
+              <button class="switch" id="switch-mild" role="switch" aria-checked="true"><i></i></button>
+            </div>
+            <div class="setting-row">
               <div><b>震动反馈</b><span class="muted">手机上门被撞时会颤一下</span></div>
               <button class="switch" id="switch-vibrate" role="switch" aria-checked="true"><i></i></button>
             </div>
@@ -261,6 +283,103 @@
               联机：Cloudflare Durable Objects · 云存档：Supabase。
             </p>
             <p class="muted" id="build-info"></p>
+          </div>
+        </div>
+      </section>
+
+      <section id="screen-bestiary" class="screen">
+        <header class="page-head">
+          <button class="back-btn" data-go="home" aria-label="返回">‹</button>
+          <h2>鬼怪库</h2>
+          <span class="page-count" id="beast-count">6 只</span>
+        </header>
+        <div class="page-body bestiary-body">
+          <p class="muted">302 号房来过的东西。点一只，看清楚它长什么样、怕什么。</p>
+          <div class="beast-grid" id="beast-grid"></div>
+          <div class="beast-detail" id="beast-detail" hidden>
+            <button class="ghost-btn beast-back" id="beast-close">‹ 回到图鉴</button>
+            <div class="beast-hero">
+              <canvas id="beast-canvas" class="beast-canvas"></canvas>
+              <div class="beast-hero-text">
+                <p class="beast-kicker" id="beast-kicker"></p>
+                <h3 id="beast-name"></h3>
+                <p id="beast-trait"></p>
+              </div>
+            </div>
+            <div class="card">
+              <h3>档案</h3>
+              <p class="muted" id="beast-lore"></p>
+            </div>
+            <div class="card">
+              <h3>底子</h3>
+              <div class="beast-stats" id="beast-stats"></div>
+            </div>
+            <div class="beast-skill" id="beast-skill">
+              <span class="beast-skill-tag">专属技能</span>
+              <b id="beast-skill-name"></b>
+              <p id="beast-skill-desc"></p>
+              <span id="beast-skill-meta"></span>
+            </div>
+            <div class="beast-tip" id="beast-tip"></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="screen-account" class="screen">
+        <header class="page-head">
+          <button class="back-btn" data-go="home" aria-label="返回">‹</button>
+          <h2>QQ 账号</h2>
+        </header>
+        <div class="page-body">
+          <div id="auth-guest">
+            <div class="auth-hero">
+              <p class="beast-kicker">只在本站使用</p>
+              <h3>用 QQ 号当账号名</h3>
+              <p class="muted">不接腾讯登录，也不会去验证 QQ 的真实归属。密码只保存加盐哈希，原文不落库、不写日志。忘记密码没有找回渠道，记牢它。账号用来带出绑定的云存档码。</p>
+            </div>
+            <div class="auth-tabs" role="tablist">
+              <button class="auth-tab active" data-auth-tab="login" role="tab" aria-selected="true">登录</button>
+              <button class="auth-tab" data-auth-tab="register" role="tab" aria-selected="false">注册</button>
+            </div>
+            <form class="card auth-form" id="auth-form" novalidate>
+              <label class="auth-field">
+                <span>QQ 号</span>
+                <input id="auth-qq" inputmode="numeric" maxlength="12" autocomplete="username" placeholder="5–12 位数字" spellcheck="false" />
+              </label>
+              <label class="auth-field">
+                <span>密码</span>
+                <input id="auth-password" type="password" maxlength="64" autocomplete="current-password" placeholder="至少 6 位" />
+              </label>
+              <label class="auth-field" id="auth-confirm-row" hidden>
+                <span>再输一次</span>
+                <input id="auth-confirm" type="password" maxlength="64" autocomplete="new-password" placeholder="两次要一样" />
+              </label>
+              <p class="auth-error" id="auth-error" role="alert" hidden></p>
+              <button type="submit" class="big-btn primary" id="auth-submit">
+                <span class="big-btn-main" id="auth-submit-text">登录</span>
+                <span class="big-btn-sub" id="auth-submit-sub">登录后带出账号的存档码</span>
+              </button>
+            </form>
+            <p class="auth-note muted" id="auth-note">账号服务需要 Worker：本机运行 npm run dev，线上部署后可用。静态预览只能玩单机。</p>
+          </div>
+          <div id="auth-user" hidden>
+            <div class="card auth-user-card">
+              <p class="beast-kicker">已登录</p>
+              <h3 id="auth-user-qq"></h3>
+              <p class="muted" id="auth-user-since"></p>
+              <div class="auth-code-row">
+                <span>账号存档码</span>
+                <b id="auth-user-code">—</b>
+              </div>
+              <div class="row-2">
+                <button class="ghost-btn" data-go="save">打开云存档</button>
+                <button class="ghost-btn danger" id="btn-auth-logout">退出登录</button>
+              </div>
+            </div>
+            <div class="card">
+              <h3>登录后会发生什么</h3>
+              <p class="muted">账号会带出自己的存档码。若这台设备已有本地进度，会先把两边记录合并，再写回云端；没有配置 Supabase 时，账号仍可登录，但进度只留在这台设备。</p>
+            </div>
           </div>
         </div>
       </section>

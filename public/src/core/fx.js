@@ -1,4 +1,4 @@
-import { ROOM, WALL, bedRect, roomOf } from "./constants.js";
+import { GHOSTS, ROOM, WALL, bedRect, roomOf } from "./constants.js";
 
 const TAU = Math.PI * 2;
 
@@ -169,6 +169,70 @@ export function fxFromEvents(fx, events, mode = "solo") {
             drag: 1.4,
           });
         }
+        break;
+      }
+      case "skill": {
+        const room = roomOf(mode, ev.pi);
+        const col = ev.color || (GHOSTS[ev.type] || GHOSTS.wraith).color || "#ff9aa4";
+        if (ev.stage === "start") {
+          fx.shake = Math.min(16, fx.shake + 10);
+          fx.flash = Math.max(fx.flash, 0.16);
+          fx.rings.push({ x: room.doorX, y: WALL.y + 18, r: 12, life: 0.75, max: 0.75, color: col });
+          fxBurst(fx, room.doorX, WALL.y + 18, col, 16, 120);
+          if (ev.type === "sadako") {
+            const tx = room.x + room.w * 0.76;
+            const ty = ROOM.y + 258;
+            fx.rings.push({ x: tx, y: ty, r: 10, life: 0.9, max: 0.9, color: "#dcecff" });
+            fxBurst(fx, tx, ty - 30, "#dcecff", 14, 80);
+            const bed = bedRect(room);
+            fx.rings.push({ x: bed.x + bed.w * 0.72, y: bed.y + bed.h * 0.2, r: 8, life: 0.65, max: 0.65, color: "#dcecff" });
+            fxBurst(fx, bed.x + bed.w * 0.72, bed.y + bed.h * 0.2, "#eef6ff", 12, 60);
+          }
+        } else if (ev.stage === "tap") {
+          fx.shake = Math.min(12, fx.shake + 0.7);
+          for (let i = 0; i < 2; i++) {
+            const a = Math.random() * TAU;
+            part(fx, room.doorX + (Math.random() - 0.5) * 26, WALL.y + 14 + (Math.random() - 0.5) * 14, {
+              vx: Math.cos(a) * (20 + Math.random() * 45),
+              vy: Math.sin(a) * (14 + Math.random() * 30),
+              life: 0.22 + Math.random() * 0.18,
+              size: 1.2 + Math.random() * 1.8,
+              color: col,
+            });
+          }
+        } else if (ev.stage === "success") {
+          fx.shake = Math.min(18, fx.shake + 7);
+          fx.flash = Math.max(fx.flash, 0.2);
+          fx.rings.push({ x: room.doorX, y: WALL.y + 18, r: 16, life: 0.7, max: 0.7, color: "#ffe2a8" });
+          fxBurst(fx, room.doorX, WALL.y + 18, "#ffe2a8", 20, 160);
+          if (ev.reward) text(fx, room.doorX, WALL.y - 18, `+${ev.reward}`, "#ffd166", 18);
+        } else if (ev.stage === "fail") {
+          fx.shake = Math.min(24, fx.shake + 16);
+          fx.flash = Math.max(fx.flash, 0.42);
+          fx.rings.push({ x: room.doorX, y: WALL.y + 18, r: 18, life: 0.8, max: 0.8, color: "#ff7080" });
+          fxBurst(fx, room.doorX, WALL.y + 18, "#ff7080", 26, 190);
+          if (ev.damage) text(fx, room.doorX, WALL.y - 14, `-${Math.max(1, Math.round(ev.damage))}`, "#ff8f9d", 17);
+        }
+        break;
+      }
+      case "spawn": {
+        const special = ev.type === "sadako" || ev.type === "bixian" || ev.type === "bride" || ev.elite;
+        if (!special) break;
+        const col = ev.elite ? "#ffd166" : (GHOSTS[ev.type] || GHOSTS.wraith).color;
+        for (let i = 0; i < 12; i++) {
+          const a = Math.random() * TAU;
+          const sp = 18 + Math.random() * 55;
+          part(fx, ev.x, ev.y - 18, {
+            vx: Math.cos(a) * sp,
+            vy: Math.sin(a) * sp * 0.45 - 18,
+            life: 0.45 + Math.random() * 0.5,
+            size: 1.6 + Math.random() * 3,
+            color: col,
+            drag: 1.8,
+          });
+        }
+        fx.rings.push({ x: ev.x, y: ev.y - 20, r: 16, life: 0.7, max: 0.7, color: col });
+        if (ev.elite) fx.flash = Math.max(fx.flash, 0.22);
         break;
       }
       default:
